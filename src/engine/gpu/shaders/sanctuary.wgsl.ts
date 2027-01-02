@@ -1,7 +1,7 @@
 /** @central How a sanctuary is drawn: laid stone with the skin of all built stone (mappings/textures/laid-stone.wgsl.ts), stained by rust and verdigris that run down it, every stone a shape within reach (`laidVertex`), a face that is turned away left out, so no crack shows the lit back of a wall, wet where it rose from the sea, gold inlay that lights up as the tree lets go, plants and leaves as bristled strokes of paint that sway, the water that pours off the walls while they climb, and the tree's strokes in flight. A stroke's whole path is a function of `gone`, and its size and place while the tree grows back are a function of `growth`, which at one leaves everything exactly where the plan put it. The revealing tree keeps its bark and crown, which only light up, and lets a single petal go: GIFT is how that petal looks, and where it is comes with the frame. SANCTUARY_LIFE holds how things move, SANCTUARY_LOOK how they are painted. */
 import { FLOATING_LIGHT_WGSL, THROUGH_LIGHT_WGSL } from '../../techniques/index.ts';
 import { SKY_FRAME } from '../../world/sky.ts';
-import { BOND_TILE, bondedPieceWgsl, CODE_BITS, STONE_BONDS, STONE_SHAPES, STONE_SIZE_WGSL } from '../../mappings/geometry/index.ts';
+import { BOND_TILE, bondedPieceWgsl, CODE_BITS, STONE_BONDS, STONE_SIZE_WGSL } from '../../mappings/geometry/index.ts';
 import { barkHabit, laidStoneBesideTreeWgsl, livingTreeWgsl } from '../../mappings/textures/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { ALONG_LIMB_WGSL, PETAL_MARK } from '../../mesh/sanctuary/brush.ts';
@@ -10,7 +10,7 @@ import { STONE_PAINT } from '../../world/sanctuary-paint.ts';
 import { SANCTUARY } from '../../world/sanctuary-plan.ts';
 import { TREE_GROWTH } from '../../world/tree-growth.ts';
 import { BONDED_PIECES_WGSL } from './baked-faces.wgsl.ts';
-import { LAID_VERTEX_WGSL } from './laid-vertex.wgsl.ts';
+import { CUT_STONES_WGSL, LAID_VERTEX_WGSL } from './laid-vertex.wgsl.ts';
 import { vec3 } from './wgsl-values.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
@@ -91,10 +91,8 @@ export const SANCTUARY_LOOK = {
 const L = SANCTUARY_LOOK;
 const f = (value: number): string => value.toFixed(4);
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join(', ')})`;
-const risesOf = ({ deep, arris }: { readonly deep: number; readonly arris: number }): string => `vec3f(${f(deep)}, 0.0, ${f(arris)})`;
 const stuff = (name: (typeof STUFFS)[number]): string => `${STUFFS.indexOf(name)}u`;
 
-const RISES = { ashlar: risesOf(STONE_SHAPES.ashlar), paving: risesOf(STONE_SHAPES.paving) } as const;
 
 export function sanctuaryWgsl(plan: PlanetPlan): string {
   return `
@@ -111,7 +109,7 @@ ${sanctuaryFrameWgsl(plan)}
 @group(1) @binding(3) var lumps: texture_3d<f32>;
 ${livingTreeWgsl()}
 ${laidStoneBesideTreeWgsl()}
-${LAID_VERTEX_WGSL}
+${LAID_VERTEX_WGSL}${CUT_STONES_WGSL}
 ${STONE_SIZE_WGSL}
 const TILE = ${f(BOND_TILE)};
 ${BONDED_PIECES_WGSL}
@@ -373,7 +371,7 @@ fn laidVertex(corner: LaidCorner) -> StrokeOut {
   let isPaver = size > 0u;
   let raised = vec3f(0.0, lift(), 0.0);
   let away = distance(worldOf(corner.at + raised), frame.camera.xyz);
-  let settled = settledStone(corner, select(${RISES.ashlar}, ${RISES.paving}, isPaver), select(${f(STONE_SHAPES.ashlar.deep)}, ${f(STONE_SHAPES.paving.deep)}, isPaver), away, ${f(L.arrisLit)});
+  let settled = settledCut(corner, isPaver, away, ${f(L.arrisLit)});
   var out: StrokeOut;
   out.local = settled.local;
   out.world = worldOf(settled.local + raised);
@@ -430,11 +428,6 @@ fn strokeLight(in: StrokeOut, color: vec3f) -> vec3f {
   let wrap = clamp((dot(n, sun) + 0.35) / 1.35, 0.0, 1.0);
   let through = shinesThrough(dot(-view, sun), 3.0) * ${f(SANCTUARY_LOOK.leafGlow)};
   return color * (sunLight * (wrap + through) + skyFacing(n, up, sun) * (0.75 + 0.35 * dot(n, up)));
-}
-
-fn shareDrawn(gap: f32, metres: f32, pixel: f32) -> f32 {
-  let wide = max(pixel, metres);
-  return (1.0 - smoothstep(0.35 * wide, 1.25 * wide, gap)) * metres / wide;
 }
 
 struct Cut {

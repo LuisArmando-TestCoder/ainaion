@@ -5,8 +5,10 @@ import { createLaidWalls, type LaidCell } from '../src/engine/gpu/laid-walls.ts'
 import { hurried } from '../src/engine/math/patience.ts';
 import type { Vec3 } from '../src/engine/math/vec3.ts';
 import { masonryMesh } from '../src/engine/mesh/bridges/index.ts';
-import { indexedWallPatiently, LAID_CELLS, laidMesh } from '../src/engine/mesh/laid-cells.ts';
-import { WORLD_SEED } from '../src/engine/world/index.ts';
+import { indexedWallPatiently, LAID_CELLS, laidMesh, type WallFaces } from '../src/engine/mesh/laid-cells.ts';
+import { courtMasses } from '../src/engine/mesh/temple-courts.ts';
+import { templeStones } from '../src/engine/mesh/temple-stones.ts';
+import { buildPlanet, templeOn, WORLD_SEED } from '../src/engine/world/index.ts';
 import { greatBridgeIn } from '../src/engine/world/planets/voluna-ways.ts';
 import { RIFT_FRAME } from '../src/engine/world/roots/salar.ts';
 
@@ -45,11 +47,21 @@ test('the nearest stones are laid first and far ones never', async () => {
   assert.deepEqual(await laidFor([[2, 2, 2]], [200, 2, 0, 1].map(cellAt)), ['ashlar 0', 'ashlar 1', 'ashlar 2']);
 });
 
-test('no cell of the fortress is more than a moment of work', () => {
-  const wall = hurried(indexedWallPatiently(Object.values(masonryMesh(greatBridgeIn(RIFT_FRAME), WORLD_SEED)).map((mesh) => ({ mesh }))));
+function holdsNoBusyCell(faces: readonly WallFaces[]): void {
+  const wall = hurried(indexedWallPatiently(faces));
   const busiest = [...wall.cells.values()].toSorted((one, other) => other.plots.length - one.plots.length);
   assert.ok(busiest[0]!.plots.length <= MOST.faces, `${busiest[0]!.plots.length} faces in one cell`);
   const sampled = Object.keys(LAID_CELLS.size).flatMap((kind) => busiest.filter((cell) => cell.kind === kind).filter((_, at) => at < SAMPLED.busiest || at % SAMPLED.every === 0));
   const most = Math.max(...sampled.map((cell) => laidMesh(wall, cell, 'rough').corners / 3));
   assert.ok(most <= MOST.triangles, `${most} triangles in one cell`);
+}
+
+test('no cell of the fortress is more than a moment of work', () => holdsNoBusyCell(Object.values(masonryMesh(greatBridgeIn(RIFT_FRAME), WORLD_SEED)).map((mesh) => ({ mesh }))));
+
+test('no cell of the temple is more than a moment of work', () => holdsNoBusyCell([templeStones(courtMasses(templeOn(buildPlanet(WORLD_SEED))!))]));
+
+test('no stone of the temple is larger than a mason could lay', () => {
+  const { stones } = templeStones(courtMasses(templeOn(buildPlanet(WORLD_SEED))!));
+  const largest = Math.max(...[...stones!.values()].map(({ along, up }) => Math.max(along[1], up[1])));
+  assert.ok(largest < 3, `${largest.toFixed(1)} m`);
 });

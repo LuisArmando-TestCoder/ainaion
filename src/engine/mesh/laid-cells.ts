@@ -1,7 +1,7 @@
-/** @central The stones of a wall for whoever stands close to it, as plain numbers, for any thread (mappings/geometry/laid-stones.ts). `indexedWallPatiently` sorts the plain faces a wall is built of into cells once, each cell a few metres of one kind of stone; `laidMesh` lays the stones of one cell. A wall comes as `WallFaces`, its plain mesh and beside it the `stones` that are cut to one face instead of laid in a bond. The faces are the bed of mortar the stones stand on; a face another block lies flat against gets no stones, since they would look out of the joint. A cell is work for tens of milliseconds, so nobody asks for it between two pictures: gpu/laid-walls.ts asks a thread. */
+/** @central The stones of a wall for whoever stands close to it, as plain numbers, for any thread (mappings/geometry/laid-stones.ts). `indexedWallPatiently` sorts the plain faces a wall is built of into cells once, each cell a few metres of one kind of stone; `laidMesh` lays the stones of one cell. A wall comes as `WallFaces`, its plain mesh and beside it the `stones` that are cut to one face instead of laid in a bond, and `marks`, what a face tells whoever paints its stones, above the CODE_BITS of its kind. The faces are the bed of mortar the stones stand on; a face another block lies flat against gets no stones, since they would look out of the joint. A cell is work for tens of milliseconds, so nobody asks for it between two pictures: gpu/laid-walls.ts asks a thread. */
 import { type Patient } from '../math/patience.ts';
 import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
-import { type BondedStone, CODE_BITS, LAID_SPAN, LAID_STONES, type LaidCorner, layStones, type SideKind, sizeBits, STONE_BONDS, STONE_SHAPES, type StoneLevel, type StoneShape, type WallCorner, type WallFace } from '../mappings/geometry/index.ts';
+import { type BondedStone, CODE_BITS, LAID_SPAN, LAID_STONES, type LaidCorner, layStones, type SideKind, STONE_BONDS, STONE_SHAPES, type StoneLevel, type StoneShape, type WallCorner, type WallFace } from '../mappings/geometry/index.ts';
 import { STONE_ORDER } from './bridges/index.ts';
 import { WORK_VERTEX_FLOATS } from './work-shapes.ts';
 
@@ -13,6 +13,7 @@ export type WallMesh = Float32Array<ArrayBuffer>;
 export interface WallFaces {
   readonly mesh: WallMesh;
   readonly stones?: ReadonlyMap<number, BondedStone>;
+  readonly marks?: ReadonlyMap<number, number>;
 }
 
 const KINDS = Object.keys(STONE_BONDS) as readonly LaidKind[];
@@ -212,7 +213,7 @@ export function laidMesh(wall: IndexedWall, cell: Cell, level: StoneLevel): Laid
     const corners = quadAt(plot.faces.mesh, plot.quad);
     if (isBuried(near, corners)) continue;
     const stone = plot.faces.stones?.get(plot.quad);
-    const made = code + (stone ? sizeBits(stone) * 2 ** CODE_BITS : 0);
+    const made = code + (plot.faces.marks?.get(plot.quad) ?? 0) * 2 ** CODE_BITS;
     const [across, over] = [spanned(corners, 0, size), spanned(corners, 1, size)];
     const isMine = ({ along, up }: BondedStone): boolean => held(Math.floor((along[0] + along[1]) / 2 / size), across) === plot.along && held(Math.floor((up[0] + up[1]) / 2 / size), over) === plot.up;
     const sides = corners.map((_, nth) => sideOf(near, plot, corners, nth, spotNear(corners, (plot.along + 0.5) * size, (plot.up + 0.5) * size)));

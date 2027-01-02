@@ -23,7 +23,6 @@ export const WORK_LOOK = {
   streaks: 0.28,
   stone: { mossy: 0.14, worn: 0.5, pale: 1.1 },
   block: [0.95, 0.46],
-  slab: [1.05, 0.72],
   joint: 0.022,
 } as const;
 
@@ -119,8 +118,6 @@ fn workFragment(in: WorkOut) -> @location(0) vec4f {
   } else if (in.matter == ${matter('brick')}) {
     let wall = masonryAt(in.local, normalize(in.facing), albedo, max(length(pixel.right), length(pixel.down)), vec2f(${f(WORK_LOOK.block[0])}, ${f(WORK_LOOK.block[1])}));
     return vec4f(litSurface(in.world, n, wall, 1.0), 1.0);
-  } else if (in.matter == ${matter('paving')}) {
-    albedo = masonryAt(in.local.yxz, vec3f(1.0, 0.0, 0.0), albedo, max(length(pixel.right), length(pixel.down)), vec2f(${f(WORK_LOOK.slab[0])}, ${f(WORK_LOOK.slab[1])}));
   } else if (in.matter == ${matter('wood')}) {
     let aged = agedWood(in.local, normalize(in.facing), in.along, albedo, 0.85, 0.0, pixel);
     return vec4f(drySurface(in.world, n, aged.colour, 1.0), 1.0);

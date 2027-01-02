@@ -1,7 +1,11 @@
 /** @central How the temple is painted, outside and in. The place of a point decides which light it gets: beyond the glass it stands under the open sky, within it only what comes through the windows, the door, the lanterns and the candles reaches it. The floors are the ground of a prairie: dark between the near blades, and dotted with the colours of the flowers where these are too far off to be drawn. Beams carry the old blue and green patterns, and the walls hold a mountain landscape in ink. A point that is left out, such as the opening of a door or a window, returns at once: some browsers otherwise keep its depth without its colour, and the opening turns black. TEMPLE_LOOK holds the strengths. */
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { BOND_TILE, bondedPieceWgsl, CODE_BITS, STONE_BONDS } from '../../mappings/geometry/index.ts';
+import { laidStoneWgsl } from '../../mappings/textures/index.ts';
+import { STONE_ORDER } from '../../mesh/bridges/index.ts';
 import { UNFOLDED_NORMAL_WGSL } from '../../mesh/packed-work.ts';
-import { WORK_MATTERS, type WorkMatter } from '../../mesh/work-shapes.ts';
+import { BED_SPOT_WGSL, UNPACKED_PAINT_WGSL } from '../../mesh/temple-stones.ts';
+import { WORK_MATTERS, WORK_PIECE_WGSL, type WorkMatter } from '../../mesh/work-shapes.ts';
 import { lampFlames } from '../../mesh/temple-courts.ts';
 import { longestCloth } from '../../mesh/temple-hangings.ts';
 import { HANGINGS } from '../../world/hangings.ts';
@@ -10,6 +14,8 @@ import { TEMPLE } from '../../world/temple.ts';
 import { SOLIDS } from '../../world/solid-set.ts';
 import { linearOf } from '../../world/colour.ts';
 import { TEMPLE_FIELD, TEMPLE_FLOWERS, TEMPLE_FLOWERS_NEAR } from '../../world/temple-flowers.ts';
+import { BONDED_PIECES_WGSL } from './baked-faces.wgsl.ts';
+import { CUT_STONES_WGSL, LAID_VERTEX_WGSL } from './laid-vertex.wgsl.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
 import { soddedWgsl } from './thatched.wgsl.ts';
 import { TURF_SHADE } from './turf-ground.wgsl.ts';
@@ -36,11 +42,14 @@ export const TEMPLE_LOOK = {
   boards: 0.24,
   goneByLens: 1.7,
   clearOfLens: 3,
+  laid: { tones: [0.84, 0.3], joint: 0.011, mortar: [0.5, 0.48, 0.44], stain: [0.5, 0.5, 0.47], soiled: { metres: 0.045, by: 0.34 }, moss: [0.052, 0.078, 0.018], mossy: -0.2, damp: 0.18, aged: 0.5, trodden: 0.7, arrisLit: 0.65 },
 } as const;
 
 const FAR_MEADOW = { lightens: [4, 26], apart: 0.34, average: 0.22, shows: 0.7 } as const;
 const { hall, well } = SHRINE;
 const { walk } = TEMPLE;
+const L = TEMPLE_LOOK.laid;
+const OF_ONE_PIECE = STONE_ORDER.indexOf('paving');
 const matter = (name: WorkMatter): string => `${WORK_MATTERS.indexOf(name)}u`;
 
 export function templeWgsl(plan: PlanetPlan): string {
@@ -59,6 +68,16 @@ ${biomeWgsl(plan)}
 @group(1) @binding(2) var clean: sampler;
 ${TEMPLE_LIGHT_WGSL}
 ${soddedWgsl(plan.recipe.pathEarth)}
+@group(1) @binding(9) var grit: texture_3d<f32>;
+@group(1) @binding(10) var gritSampler: sampler;
+@group(1) @binding(11) var lumps: texture_3d<f32>;
+${laidStoneWgsl()}
+const TILE = ${f(BOND_TILE)};
+${BONDED_PIECES_WGSL}
+${LAID_VERTEX_WGSL}${CUT_STONES_WGSL}
+${BED_SPOT_WGSL}
+${WORK_PIECE_WGSL}
+${UNPACKED_PAINT_WGSL}
 struct TempleOut {
   @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -71,6 +90,9 @@ struct TempleOut {
   @location(7) @interpolate(flat) ground: vec3f,
   @location(8) @interpolate(flat) isHall: u32,
   @location(9) @interpolate(flat) along: vec3f,
+  @location(10) on: vec2f,
+  @location(11) shaped: vec2f,
+  @location(12) @interpolate(flat) size: vec2f,
 }
 
 @vertex
@@ -85,7 +107,43 @@ fn templeVertex(@location(0) placeAndCode: vec4f, @location(1) folded: vec2f, @l
   }
   let ground = work.foot.xyz;
   let world = ground + rockTurned(work, p);
-  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, unfoldedNormal(folded), paint.rgb, at, made, rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, select(1u, 0u, work.ahead.w > 0.5), alongOf(code));
+  let normal = unfoldedNormal(folded);
+  let piece = workPieceOf(code);
+  let isOnePiece = made == ${matter('stone')};
+  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, normal, paint.rgb, at, made, rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, select(1u, 0u, work.ahead.w > 0.5), alongOf(code), select(bedSpot(at, normal), piece.on, isOnePiece), vec2f(0.0), select(vec2f(0.0), piece.size, isOnePiece));
+}
+
+@vertex
+fn laidVertex(corner: LaidCorner, @builtin(instance_index) index: u32) -> TempleOut {
+  let work = works[index];
+  let ground = work.foot.xyz;
+  let isOnePiece = (corner.made & ${2 ** CODE_BITS - 1}u) == ${OF_ONE_PIECE}u;
+  let away = distance(ground + rockTurned(work, corner.at), frame.camera.xyz);
+  let settled = settledCut(corner, isOnePiece, away, ${f(L.arrisLit)});
+  let world = ground + rockTurned(work, settled.local);
+  return TempleOut(frame.viewProjection * vec4f(world, 1.0), world, settled.normal, unpackedPaint(corner.made >> ${CODE_BITS}u), settled.local, select(${matter('ashlar')}, ${matter('stone')}, isOnePiece), rockTurned(work, vec3f(1.0, 0.0, 0.0)), rockTurned(work, vec3f(0.0, 0.0, 1.0)), ground, 0u, vec3f(0.0, 1.0, 0.0), corner.on, vec2f(settled.kept, settled.stands), vec2f(0.0));
+}
+
+fn courtStone(in: TempleOut, n: vec3f, paint: vec3f, pixel: Pixel) -> LaidStone {
+  let body = Spot(in.at, pixel.right, pixel.down);
+  let wide = max(length(pixel.right), length(pixel.down));
+  var gap = 1.0;
+  var tone = paint;
+  var lies = body;
+  if (in.matter == ${matter('ashlar')}) {
+    let piece = ${bondedPieceWgsl(STONE_BONDS.ashlar, 'in.on')};
+    gap = piece.edge;
+    tone *= ${f(L.tones[0])} + ${f(L.tones[1])} * piece.chance.x;
+    lies.at += piece.chance.w * 9.0;
+  } else if (in.size.x > 0.0) {
+    let inside = min(in.on, in.size - in.on);
+    gap = min(inside.x, inside.y);
+  }
+  let joint = mix(shareDrawn(gap, ${f(L.joint)}, wide), 1.0 - in.shaped.y, in.shaped.x);
+  tone *= 1.0 - ${f(L.soiled.by)} * shareDrawn(gap, ${f(L.soiled.metres)}, wide);
+  let trodden = select(0.0, ${f(L.trodden)}, in.matter == ${matter('stone')}) * smoothstep(0.7, 0.95, n.y);
+  return laidStone(lies, body, false, LaidPaint(tone, tone * ${vec3([...L.mortar])}, tone * ${vec3([...L.stain])}, ${vec3([...L.moss])}, ${f(L.mossy)}),
+    LaidStance(n, pixel.right, pixel.down, n.y, joint, 1.0, ${f(L.damp)}, 0.0, ${f(L.aged)}, trodden, max(in.at.y, 0.0)));
 }
 
 const BLOSSOMS = array<vec3f, ${TEMPLE_FLOWERS.length}>(${TEMPLE_FLOWERS.map(({ petal }) => vec3(linearOf(petal))).join(', ')});
@@ -102,15 +160,6 @@ fn sownFloor(world: vec3f, away: f32, pixel: f32) -> vec3f {
   return mix(soil, BLOSSOMS[min(kind, ${TEMPLE_FLOWERS.length - 1}u)], share * ${f(FAR_MEADOW.shows)});
 }
 
-fn pavingAt(p: vec3f, near: f32) -> f32 {
-  let row = floor(p.z / 0.86);
-  let laid = vec2f(p.x / 1.35 + 0.37 * row, p.z / 0.86);
-  let edge = min(fract(laid), 1.0 - fract(laid)) * vec2f(1.35, 0.86);
-  let own = f32(hash3(vec3i(vec2i(floor(laid)), 9), 78u) & 255u) / 255.0;
-  let worn = 1.0 + 0.16 * gradientNoise3(p * 1.9, 79u) + 0.1 * gradientNoise3(p * 9.0, 80u) * near;
-  return (0.86 + 0.26 * own) * worn * mix(1.0, smoothstep(0.004, 0.022, min(edge.x, edge.y)) * 0.55 + 0.45, near);
-}
-
 fn underLamps(p: vec3f, n: vec3f) -> f32 {
   var light = 0.0;
   for (var lamp = 0; lamp < ${lampFlames.length}; lamp++) {
@@ -122,12 +171,6 @@ fn underLamps(p: vec3f, n: vec3f) -> f32 {
     }
   }
   return light;
-}
-
-fn pavingGap(p: vec3f, pixel: f32) -> f32 {
-  let laid = vec2f(p.x / 1.35 + 0.37 * floor(p.z / 0.86), p.z / 0.86);
-  let edge = min(fract(laid), 1.0 - fract(laid)) * vec2f(1.35, 0.86);
-  return (1.0 - smoothstep(0.015, 0.07, min(edge.x, edge.y))) * keptAt(0.09, pixel);
 }
 
 fn troddenAt(p: vec3f) -> f32 {
@@ -376,13 +419,13 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
     var rust = 0.0;
     var isDry = false;
     let isHall = in.isHall == 1u;
-    if (made == ${matter('stone')}) {
+    if (made == ${matter('ashlar')} || (made == ${matter('stone')} && !isHall)) {
+      let laid = courtStone(in, n, albedo, pixel);
+      albedo = laid.paint;
+      worldNormal = worldOf(in, laid.normal);
+    } else if (made == ${matter('stone')}) {
       albedo = stoneAt(p, n, albedo, foot_);
-      if (in.isHall == 0u) {
-        albedo = mossOver(albedo, p, n, 0.0, 0.6 * troddenAt(p), foot_);
-      }
-      n = stoneNormal(p, n, foot_);
-      worldNormal = worldOf(in, n);
+      worldNormal = worldOf(in, stoneNormal(p, n, foot_));
     } else if (made == ${matter('plaster')}) {
       albedo *= 1.0 - 0.22 * smoothstep(0.0, 0.6, gradientNoise3(p * vec3f(3.4, 0.35, 3.4), 323u)) + 0.06 * gradientNoise3(p * 6.0, 324u) * near;
     } else if (made == ${matter('wood')} || made == ${matter('lacquer')} || made == ${matter('planks')}) {
@@ -404,11 +447,6 @@ fn templeFragment(in: TempleOut) -> @location(0) vec4f {
       albedo = mix(albedo * (1.0 + 0.12 * gradientNoise3(p * vec3f(60.0, 8.0, 60.0), 326u) * keptAt(0.03, foot_)), worn, rust);
     } else if (made == ${matter('painted')}) {
       albedo = mix(albedo, beamPaint(p, albedo), near);
-    } else if (made == ${matter('paving')}) {
-      albedo = stoneAt(p, n, albedo, foot_) * pavingAt(p, near);
-      albedo = mossOver(albedo, p, n, 0.9 * pavingGap(p, foot_), 0.6 * troddenAt(p), foot_);
-      n = stoneNormal(p, n, foot_);
-      worldNormal = worldOf(in, n);
     } else if (made == ${matter('meadow')}) {
       albedo = sownFloor(in.world, away, foot_);
       isDry = true;

@@ -129,7 +129,8 @@ function wallOf(view: DataView, laid: readonly LaidFace[]): WallFaces {
     const normal = unitOf([0, 1, 2].map((axis) => view.getInt8(from + SANCTUARY_VERTEX.normal + axis)) as unknown as Vec3);
     mesh.set([...metres(from), ...normal, along, up, OPEN_SKY, STONE_ORDER.indexOf(stone ? 'paving' : 'ashlar')], face * WALL_QUAD + nth * WORK_VERTEX_FLOATS);
   }));
-  return { mesh, stones: new Map(laid.flatMap(({ stone }, face) => (stone ? [[face * WALL_QUAD, stone] as const] : []))) };
+  const pavers = laid.flatMap(({ stone }, face) => (stone ? [[face * WALL_QUAD, stone] as const] : []));
+  return { mesh, stones: new Map(pavers), marks: new Map(pavers.map(([quad, stone]) => [quad, sizeBits(stone)])) };
 }
 
 export function createBrush(): Brush {

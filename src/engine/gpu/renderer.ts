@@ -313,7 +313,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const treeShade = part('tree shade', () => createTreeShadePass(device, treeShadeMap, shelf, castingTogether([createRockShade(device, treeShadeMap, rocks.all, rockShelf), createTimberShade(device, treeShadeMap, timberShelf, ways.timber.sites), ...[trailShelf, bridgeShelf, masonryShelf, ...(templeCasts ? [templeCasts] : []), ...(chaletShelf ? [chaletShelf.casting] : [])].map((shelved) => createWorksShade(device, treeShadeMap, shelved)), roots.shade, createMouthShade(device, treeShadeMap, [riftShelf]), ...[ways.woods, ways.beyondWoods].map((woods) => createWoodShade(device, treeShadeMap, woodShelf, woods))])));
   const mouth = part('cave mouth', () => createCaveMouthPass(device, world, noise, planet, [riftShelf]));
   const shrines = temple ? [temple.shrine] : [];
-  const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas));
+  const temples = part('temples', () => createTemplePass(device, world, planet, masses, inhabitants.giant, inhabitants.medusas, noise, ways.indexWall));
   const medusas = part('medusas', () => createMedusaPass(device, world.frame, noise, inhabitants.medusas, temples.air));
   const rockPainter = part('rocks', () => createRockPainter(device, world, planet, rocks.all, rockShelf, layers));
   yield;

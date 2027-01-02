@@ -22,8 +22,15 @@ function sideWall(works: Works, sign: number, from: Tread, to: Tread, last: numb
   const corner = (x: number, z: number, height: number): Vec3 => onGround(x, height, z);
   const [x0, x1, low, high] = [from.from, last, from.top, to.top];
   quad(works, [corner(x0, a, low + wallTall), corner(x1, a, high + wallTall), corner(x1, b, high + wallTall), corner(x0, b, low + wallTall)], P.granite, 'stone', [0, 1, 0]);
-  quad(works, [corner(x0, a, low - 0.4), corner(x1, a, high - 0.4), corner(x1, a, high + wallTall), corner(x0, a, low + wallTall)], P.courtWall, 'stone', [0, 0, -sign]);
-  quad(works, [corner(x0, b, low - sinks), corner(x1, b, high - sinks), corner(x1, b, high + wallTall), corner(x0, b, low + wallTall)], P.courtWall, 'stone', [0, 0, sign]);
+  quad(works, [corner(x0, a, low - 0.4), corner(x1, a, high - 0.4), corner(x1, a, high + wallTall), corner(x0, a, low + wallTall)], P.courtWall, 'ashlar', [0, 0, -sign]);
+  quad(works, [corner(x0, b, low - sinks), corner(x1, b, high - sinks), corner(x1, b, high + wallTall), corner(x0, b, low + wallTall)], P.courtWall, 'ashlar', [0, 0, sign]);
+}
+
+const SLABS = { cuts: 1.15, strays: 0.55 } as const;
+
+function slabsOf(step: number): readonly (readonly [from: number, to: number])[] {
+  const [left, right] = [-1, 1].map((sign) => sign * SLABS.cuts + SLABS.strays * Math.sin(step * 78.233 + sign)) as [number, number];
+  return [[-stair.half, left], [left, right], [right, stair.half]];
 }
 
 function stairway(works: Works, { treads, landings }: TempleStairs): void {
@@ -31,11 +38,11 @@ function stairway(works: Works, { treads, landings }: TempleStairs): void {
   const landingAt = ({ from, to }: Tread): Level | undefined => landings.find(({ x }) => Math.abs(x[0] - to) < 0.01 && from - to > 3);
   treads.forEach(({ from, to, top }, index) => {
     const before = treads[index - 1]?.top ?? top - sinks;
-    const paint = shaded(P.tread, index);
-    for (const [a, b] of [[-half, 0], [0, half]] as const) {
+    slabsOf(index).forEach(([a, b], nth) => {
+      const paint = shaded(P.tread, 3 * index + nth);
       quad(works, [onGround(from, top, a), onGround(from, top, b), onGround(to - 0.03, top, b), onGround(to - 0.03, top, a)], paint, 'stone', [0, 1, 0]);
       quad(works, [onGround(from, before - 0.02, a), onGround(from, before - 0.02, b), onGround(from, top, b), onGround(from, top, a)], P.riser, 'stone', [1, 0, 0]);
-    }
+    });
   });
   for (let index = 0; index < treads.length;) {
     const first = treads[index]!;
@@ -43,7 +50,7 @@ function stairway(works: Works, { treads, landings }: TempleStairs): void {
     if (landing) {
       for (const sign of [1, -1]) {
         if (Math.sign(landing.z[0]) !== sign) sideWall(works, sign, first, first, first.to);
-        else block(works, onGround, { at: [(first.from + first.to) / 2, first.top - sinks, sign * (half + wall / 2)], half: [(first.from - first.to) / 2, wall / 2 + 0.01], tall: sinks }, P.courtWall, 'stone');
+        else block(works, onGround, { at: [(first.from + first.to) / 2, first.top - sinks, sign * (half + wall / 2)], half: [(first.from - first.to) / 2, wall / 2 + 0.01], tall: sinks }, P.courtWall, 'ashlar');
       }
       index += 1;
       continue;
@@ -266,7 +273,7 @@ function towers(works: Works): void {
   for (const [x, z] of tower.at) {
     const place = movedTo(onGround, x, 0, z);
     const { half, tall, upper } = tower;
-    block(works, place, { at: [0, -0.6, 0], half: [half, half], tall: 1.7, leans: 0.14 }, P.granite, 'stone');
+    block(works, place, { at: [0, -0.6, 0], half: [half, half], tall: 1.7, leans: 0.14 }, P.granite, 'ashlar');
     whiteRoom(works, place, half - 0.35, 1.1, tall - 1.1, 4, 0.75);
     roofOver(works, place, { outer: [half + 1.5, half + 1.5], inner: [half - 0.5, half - 0.5], low: tall - 0.3, tall: 0.95, turnsUp: 0.32, steps: 8 });
     const floor = tall + 0.72;
@@ -284,7 +291,7 @@ function towers(works: Works): void {
 function pagodaTower(works: Works): void {
   const base = summitLevels.pagoda.top;
   const place = movedTo(onGround, pagoda.at[0], 0, pagoda.at[1]);
-  for (let step = 0; step < 4; step++) block(works, place, { at: [0, base - 0.1, 0], half: [pagoda.base - step * 0.32, pagoda.base - step * 0.32], tall: 0.1 + Math.min(0.6, (step + 1) * 0.17) }, shaded(P.granite, step), 'stone');
+  for (let step = 0; step < 4; step++) block(works, place, { at: [0, base - 0.1, 0], half: [pagoda.base - step * 0.32, pagoda.base - step * 0.32], tall: 0.1 + Math.min(0.6, (step + 1) * 0.17) }, shaded(P.granite, step), 'ashlar');
   for (let tier = 0; tier < pagoda.tiers; tier++) {
     const low = base + 0.6 + tier * pagoda.tier;
     const reach = pagoda.half - tier * pagoda.shrinks;
@@ -332,7 +339,7 @@ const shrinePlace = ({ at: [x, z], low, faces }: SmallShrine): Place => movedTo(
 function smallShrine(works: Works, shrine: SmallShrine): void {
   const place = shrinePlace(shrine);
   const { half, deep, base, tall, gate, gateScale } = shrines;
-  block(works, place, { at: [0.1, -1, 0], half: [deep + 0.5, half + 0.45], tall: 1 + base }, P.granite, 'stone');
+  block(works, place, { at: [0.1, -1, 0], half: [deep + 0.5, half + 0.45], tall: 1 + base }, P.granite, 'ashlar');
   block(works, place, { at: [deep + 0.75, -1, 0], half: [0.15, 0.8], tall: 1 + base * 0.5 }, P.granite, 'stone');
   slab(works, place, [-deep, deep + 0.35], [-half + 0.1, half - 0.1], [base, base + 0.35], P.deck, 'planks', { paint: P.vermilion, matter: 'lacquer' }, 20);
   block(works, place, { at: [-0.3, base + 0.35, 0], half: [deep - 0.35, half - 0.32], tall: tall - 0.55 }, P.white, 'plaster');
@@ -391,7 +398,7 @@ function plinths(works: Works): void {
 function giantBase(works: Works): void {
   const { at: [x, z], turn, base: { half: [long, wide], tall } } = giant;
   const place = movedTo(onGround, x, laid, z, turn);
-  for (const [low, less, high] of [[-0.4, 0, 0.75], [0.35, 0.45, tall - 0.6], [tall - 0.25, 0.12, 0.25]] as const) block(works, place, { at: [0, low, 0], half: [long - less, wide - less], tall: high }, P.granite, 'stone');
+  for (const [low, less, high] of [[-0.4, 0, 0.75], [0.35, 0.45, tall - 0.6], [tall - 0.25, 0.12, 0.25]] as const) block(works, place, { at: [0, low, 0], half: [long - less, wide - less], tall: high }, P.granite, 'ashlar');
 }
 
 function benchesOutside(works: Works, stairs: TempleStairs): void {

@@ -1,12 +1,13 @@
 /** @central Draws the temple on the great mountain in four parts, each by its own distance: the masses of the hall and of the courts from afar, their carved and painted trim once the eye comes near, and the inside of the hall from close by. The courts and their long stairway are cut into slices, and every slice is judged by its own measured ball, so the lowest steps stay while any of them shows in any picture. The trim and the inside are built in small chores, one a frame, while someone climbs the stairway, so walking in never stalls the picture. The stained glass is painted once, before the temple is first drawn. TEMPLES_SEEN holds the distances. */
 import type { PlanetPlan } from '../world/planet-recipe.ts';
-import { distanceBetween, type Vec3 } from '../math/vec3.ts';
+import { add, cross, distanceBetween, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { slicedAlong, type Standing, standingBall } from '../mesh/measured.ts';
 import { courtTrim } from '../mesh/temple-courts.ts';
 import { mossCushions } from '../mesh/temple-moss.ts';
 import { GIANT_STATUE, gardenGiant, type GiantSkin } from '../mesh/giant-statue.ts';
 import { type HallWork, hallWork } from '../mesh/temple-hall.ts';
 import { PACKED_WORK_BYTES, packedWork } from '../mesh/packed-work.ts';
+import { templeStones } from '../mesh/temple-stones.ts';
 import { shellTrim } from '../mesh/temple-shell.ts';
 import { finished, WORK_VERTEX_FLOATS } from '../mesh/work-shapes.ts';
 import { hallOutlook } from '../world/hall-outlook.ts';
@@ -24,6 +25,10 @@ import { STAINED_GLASS, STAINED_GLASS_WGSL } from './shaders/stained-glass.wgsl.
 import { hallDayWgsl } from './shaders/hall-day.wgsl.ts';
 import { HALL_DAY_BYTES, hallNumbers } from './shaders/temple-light.wgsl.ts';
 import { templeWgsl } from './shaders/temple.wgsl.ts';
+import type { CloudNoise } from './cloud-noise.ts';
+import { gritSampler } from './grit-bake.ts';
+import { createLaidWalls, type IndexWall, laidVertexBuffer } from './laid-walls.ts';
+import { mirroredBy } from './salt-mirror.ts';
 import { createHallAir, type HallAir } from './hall-air.ts';
 import { createSunShafts } from './hall-shafts.ts';
 import { createHallVeils } from './hall-veils.ts';
@@ -92,7 +97,7 @@ function stainedGlass(device: GPUDevice, sampler: GPUSampler): { readonly textur
   };
 }
 
-export function createTemplePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined, giant: GiantSkin, medusas: readonly Medusa[]): TemplePass {
+export function createTemplePass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, temple: (Temple & TempleMasses & { readonly cloths: readonly Drape[] }) | undefined, giant: GiantSkin, medusas: readonly Medusa[], { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>, indexWall?: IndexWall): TemplePass {
   const label = 'temples';
   const sampler = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
   const glass = stainedGlass(device, sampler);
@@ -107,6 +112,9 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
       { binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
       { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
       { binding: 8, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+      { binding: 9, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } },
+      { binding: 10, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+      { binding: 11, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '3d' } },
     ],
   });
   const module = shaderOf(device, { label, code: templeWgsl(plan) });
@@ -120,6 +128,14 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   });
   const pipeline = drawnBy(label, 'templeFragment', GPUColorWrite.ALL);
   const depthFirst = drawnBy('temple depths', 'templeDepth', 0);
+  const stones = renderPipeline(device, {
+    label: 'temple stones',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [world.layout, layout] }),
+    vertex: { module, entryPoint: 'laidVertex', buffers: [laidVertexBuffer] },
+    fragment: { module, entryPoint: 'templeFragment', targets: [{ format: SCENE_FORMAT }] },
+    primitive: { topology: 'triangle-list', cullMode: 'back' },
+    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' },
+  });
   const rows = new Float32Array(2 * ROCK_INSTANCE_FLOATS);
   if (temple) {
     rows.set([...temple.shrine.floor, 1, ...temple.shrine.front, 0]);
@@ -136,7 +152,7 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   const pictures = glass.texture.createView({ dimension: '2d-array' });
   const shafts = createSunShafts(device, world, plan, { pictures, sampler, numbers });
   const veils = createHallVeils(device, shafts.lens, medusas);
-  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 4, resource: { buffer: day } }, { binding: 5, resource: { buffer: shafts.lens } }, { binding: 6, resource: shafts.map }, { binding: 8, resource: veils.map }] });
+  const group = device.createBindGroup({ label, layout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: pictures }, { binding: 2, resource: sampler }, { binding: 3, resource: { buffer: numbers } }, { binding: 4, resource: { buffer: day } }, { binding: 5, resource: { buffer: shafts.lens } }, { binding: 6, resource: shafts.map }, { binding: 8, resource: veils.map }, { binding: 9, resource: grit.createView() }, { binding: 10, resource: gritSampler(device) }, { binding: 11, resource: lumps.createView() }] });
   const dayGroup = device.createBindGroup({ label: 'hall daylight', layout: dayLayout, entries: [{ binding: 0, resource: { buffer: placed } }, { binding: 1, resource: { buffer: day } }] });
   const filled = (mesh: Float32Array<ArrayBuffer>): CardMesh => {
     const { vertices: corners, indices: order } = packedWork(mesh);
@@ -149,6 +165,8 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   };
   if (!temple) return { air: createHallAir(device), light: () => {}, outlook: () => WHOLE_SCREEN, draw: () => 0 };
   const { shrine } = temple;
+  const up = normalize(temple.foot);
+  const aside = cross(temple.ahead, up);
   const stands: readonly Standing[] = [{ foot: shrine.floor, ahead: shrine.front }, { foot: temple.foot, ahead: temple.ahead }];
   const { slice, sway, within, trimWithin, hallWithin, buildsWithin } = TEMPLES_SEEN;
   const standing = (data: Float32Array<ArrayBuffer>, index: number, until: number): TemplePart => {
@@ -159,6 +177,8 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
   const metresTo = ({ middle, reach }: TemplePart, eye: Vec3): number => distanceBetween(middle, eye) - reach;
   const hall = standing(temple.shell, 0, within);
   const courts = alongStair(temple.courts, within);
+  const worldOf = ([x, y, z]: Vec3): Vec3 => add(temple.foot, add(scale(temple.ahead, x), add(scale(up, y), scale(aside, z))));
+  const laid = createLaidWalls(device, [{ worldOf, faces: [templeStones(temple.courts)], row: 1 }], indexWall);
   const farStatue = standing(temple.statue, 1, within);
   let nearStatue: TemplePart | undefined;
   const trims: TemplePart[] = [];
@@ -223,7 +243,10 @@ export function createTemplePass(device: GPUDevice, world: WorldResources, plan:
       }
       pass.setPipeline(pipeline.now);
       drawAll();
-      return shown.reduce((points, { count }) => points + count, 0) / 3;
+      const plain = shown.reduce((points, { count }) => points + count, 0) / 3;
+      if (outlook === null || mirroredBy(view) !== undefined) return plain;
+      pass.setPipeline(stones.now);
+      return plain + laid.draw(pass, view);
     },
   };
 }

@@ -1,8 +1,8 @@
-/** @central The plain shapes everything built on the mountains is made of, as triangles: blocks that may lean inwards, turned shapes, sticks and hanging cloths. A vertex holds its place, its normal, its colour, and one number for its matter and the way its piece runs, so wood can show its grain along every beam, post and board (`paintedAs`). A block leaves out the face that `touches` the floor or the ceiling, because two faces in one place flicker; whatever is seen from below must touch the ceiling or nothing, or one looks into it. Shapes are given in their own flat space, and a Place lays every point of it where it belongs, so what is built may follow the curve of the planet. */
+/** @central The plain shapes everything built on the mountains is made of, as triangles: blocks that may lean inwards, turned shapes, sticks and hanging cloths. A vertex holds its place, its normal, its colour, and one number for its matter and the way its piece runs, so wood can show its grain along every beam, post and board (`paintedAs`). A block leaves out the face that `touches` the floor or the ceiling, because two faces in one place flicker; whatever is seen from below must touch the ceiling or nothing, or one looks into it. Shapes are given in their own flat space, and a Place lays every point of it where it belongs, so what is built may follow the curve of the planet. A flat piece of stone has no grain to follow; its corners say instead which corner they are and how large the piece is, so whoever paints it knows where its edges run (`workPieceOf`), and a piece longer than a mason could lay is cut in two; stone that is round says nothing. */
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 
 export const WORK_VERTEX_FLOATS = 10;
-export const WORK_MATTERS = ['stone', 'plaster', 'wood', 'gold', 'cloth', 'brick', 'lacquer', 'painted', 'coffer', 'silk', 'ember', 'glass', 'bronze', 'mural', 'lantern', 'tile', 'paving', 'weave', 'chime', 'bark', 'planks', 'rafters', 'gravel', 'moss', 'meadow'] as const;
+export const WORK_MATTERS = ['stone', 'plaster', 'wood', 'gold', 'cloth', 'brick', 'lacquer', 'painted', 'coffer', 'silk', 'ember', 'glass', 'bronze', 'mural', 'lantern', 'tile', 'ashlar', 'weave', 'chime', 'bark', 'planks', 'rafters', 'gravel', 'moss', 'meadow'] as const;
 export type WorkMatter = (typeof WORK_MATTERS)[number];
 
 export const WORK_ALONG = { matters: 32, steps: 510 } as const;
@@ -53,7 +53,29 @@ export interface Works {
   readonly data: number[];
 }
 
+const PIECE = { corners: 4, steps: 255, metres: 4, longest: 2.95 } as const;
+
+function paintedPiece(corner: number, long: number, deep: number): number {
+  const [across, over] = [long, deep].map((metres) => Math.min(PIECE.steps, Math.ceil((metres / PIECE.metres) * PIECE.steps))) as [number, number];
+  return WORK_MATTERS.indexOf('stone') + WORK_ALONG.matters * (corner + PIECE.corners * (across + (PIECE.steps + 1) * over));
+}
+
+export const WORK_PIECE_WGSL = `
+struct WorkPiece {
+  on: vec2f,
+  size: vec2f,
+}
+
+fn workPieceOf(code: f32) -> WorkPiece {
+  let packed = u32(code) / ${WORK_ALONG.matters}u;
+  let corner = packed % ${PIECE.corners}u;
+  let size = vec2f(vec2u(packed / ${PIECE.corners}u, packed / ${PIECE.corners * (PIECE.steps + 1)}u) % ${PIECE.steps + 1}u) * ${PIECE.metres / PIECE.steps};
+  return WorkPiece(size * vec2f(f32(corner == 1u || corner == 2u), f32(corner >= 2u)), size);
+}
+`;
+
 export function paintedAs(matter: WorkMatter, [x, y, z]: Vec3): number {
+  if (matter === 'stone') return WORK_MATTERS.indexOf(matter);
   const size = (Math.abs(x) + Math.abs(y) + Math.abs(z)) * (y < 0 ? -1 : 1) || 1;
   const step = (value: number): number => Math.round((value / size + 1) * (WORK_ALONG.steps / 2));
   return WORK_MATTERS.indexOf(matter) + WORK_ALONG.matters * (step(x) + (WORK_ALONG.steps + 1) * step(z));
@@ -74,10 +96,25 @@ export function triangle({ data }: Works, corners: readonly [Vec3, Vec3, Vec3], 
   for (const corner of corners) data.push(...corner, ...normal, ...paint, made);
 }
 
+const middle = (one: Vec3, other: Vec3): Vec3 => scale(add(one, other), 0.5);
+
+function piece({ data }: Works, corners: readonly [Vec3, Vec3, Vec3, Vec3], paint: Paint, normal: Vec3): void {
+  const [a, b, c, d] = corners;
+  const [long, deep] = [(length(sub(b, a)) + length(sub(c, d))) / 2, (length(sub(d, a)) + length(sub(c, b))) / 2];
+  if (Math.max(long, deep) > PIECE.longest) {
+    const [first, second] = long >= deep ? [[a, middle(a, b), middle(d, c), d], [middle(a, b), b, c, middle(d, c)]] as const : [[a, b, middle(b, c), middle(a, d)], [middle(a, d), middle(b, c), c, d]] as const;
+    piece({ data }, first, paint, normal);
+    piece({ data }, second, paint, normal);
+    return;
+  }
+  for (const corner of [0, 1, 2, 0, 2, 3]) data.push(...corners[corner]!, ...normal, ...paint, paintedPiece(corner, long, deep));
+}
+
 export function quad(works: Works, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], paint: Paint, matter: WorkMatter, outward?: Vec3, along = longest([sub(add(b, c), add(a, d)), sub(add(c, d), add(a, b))])): void {
   const flat = cross(sub(c, a), sub(d, b));
   if (length(flat) < 1e-7) return;
   const normal = outward && dot(flat, outward) < 0 ? scale(normalize(flat), -1) : normalize(flat);
+  if (matter === 'stone') return piece(works, [a, b, c, d], paint, normal);
   triangle(works, [a, b, c], paint, matter, normal, along);
   triangle(works, [a, c, d], paint, matter, normal, along);
 }

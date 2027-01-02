@@ -688,6 +688,7 @@ import {
 } from '../engine/mappings/geometry/index.ts';
 import { LAID_STONE } from '../engine/mappings/textures/laid-stone.wgsl.ts';
 import { LAID_WALLS } from '../engine/gpu/laid-walls.ts';
+import { TEMPLE_STONES } from '../engine/mesh/temple-stones.ts';
 import { LAID_CELLS } from '../engine/mesh/laid-cells.ts';
 import {
   BOULDER,
@@ -2194,6 +2195,7 @@ export const SETTINGS = {
     TEMPLE_LOOK,
     TEMPLE_MEADOW,
     TEMPLE_MOSS,
+    TEMPLE_STONES,
     TOWERS_KEEP_OFF,
     WAY_ROOM,
     WORKS_SEEN,
