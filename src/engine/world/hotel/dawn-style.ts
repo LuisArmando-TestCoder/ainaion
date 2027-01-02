@@ -2,11 +2,13 @@
 import { around } from '../burrow/index.ts';
 import { balloonBed, barrel, beacon, carousel, clockwork, easel, honeycomb, loom, lotusPond, mushroom, organ, range, tent, whaleRib } from './dawn-wonders.ts';
 import type { Colour } from './hotel-paints.ts';
-import { bed, bench, candle, carpetOf, chair, chandelier, couch, frame, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
-import { carpet, crown, type HotelStyle, hung, OFF, type Theme, thing } from './hotel-theme.ts';
+import { bed, bench, candle, carpetOf, chair, chandelier, couch, frame, HOTEL_PIECES, lantern, pillar, plant, type Room, shelf, standing, table, vase } from './hotel-pieces.ts';
+import { carpet, crown, cushion, type HotelStyle, hung, OFF, taking, type Theme, thing } from './hotel-theme.ts';
 import { alarmClock, boat, foldingScreen, keyRack, loaves, mantelClock, openBook, sack, stacked, stool } from './hotel-trinkets.ts';
+import { drawnUp, laysOn, liesOn } from './hotel-uses.ts';
 import { fountain } from './hotel-wonders.ts';
 
+const CHAIR = HOTEL_PIECES.chair.seat[0];
 const LAMP: Colour = [1, 0.78, 0.5];
 
 const hallThings = (room: Room): ReturnType<Theme['furnish']> => {
@@ -16,7 +18,7 @@ const hallThings = (room: Room): ReturnType<Theme['furnish']> => {
     fountain(room, 4.1, -half + 1.9),
     ...[1.6, 6.6].flatMap((ahead) => [-1, 1].map((side) => pillar(spot(ahead, 0, side * (half - 0.5)), tall, 'marble'))),
     ...[-1, 1].map((side) => lantern(spot(deep - 0.7, 2.4, side * 2.6), 0.2, 5)),
-    standing('reception', { blocks: [place([5, 7.4], [0, 1.05], [half - 1.75, half - 1.15], 'mosaic', 'shades'), place([4.92, 7.48], [1.05, 1.12], [half - 1.83, half - 1.09], 'marble', 'soft')] }),
+    standing('reception', { blocks: [place([5, 7.4], [0, 1.05], [half - 1.75, half - 1.15], 'mosaic', 'shades'), place([4.92, 7.48], [1.05, 1.12], [half - 1.83, half - 1.09], 'marble', 'soft')], accepts: [laysOn(place, { ahead: [4.92, 7.48], aside: [half - 1.83, half - 1.09], tall: 1.12 })] }),
     openBook(room, [6.1, 1.12, half - 1.45], [0.4, 0.3], 'guest book'),
     vase(spot(5.4, 1.12, half - 1.4), 0.5, 'gem'),
     keyRack(room, [5.05, 1.35, half], [6, 6]),
@@ -49,7 +51,7 @@ const ROOMS: readonly Theme[] = [
     furnish: (room) => [
       clockwork(room, 2.7, -room.half),
       table(room.place, 2.4, 1.4, 1.7, 0.8),
-      chair(room.place, 2.4, 0.6, 1),
+      chair(room.place, 2.4, drawnUp(1, -1, CHAIR), [0, 1]),
       mantelClock(room, [2, 0.77, 1.55], 0.35),
       alarmClock(room, [2.5, 0.77, 1.6], 0.18),
       candle(room.spot(2.95, 0.77, 1.35)),
@@ -81,7 +83,7 @@ const ROOMS: readonly Theme[] = [
       boat(room, 3.7, 1.1),
       barrel(room, 2.7, -1.6, 0.9),
       candle(room.spot(2.7, 0.9, -1.6)),
-      thing('raft table', room.place([3.6, 4.6], [0.3, 0.38], around(-1.2, 0.9), 'wood', 'shades'), room.place([3.7, 4.5], [0, 0.3], around(-1.2, 0.7), 'darkwood', 'soft')),
+      taking(thing('raft table', room.place([3.6, 4.6], [0.3, 0.38], around(-1.2, 0.9), 'wood', 'shades'), room.place([3.7, 4.5], [0, 0.3], around(-1.2, 0.7), 'darkwood', 'soft')), laysOn(room.place, { ahead: [3.6, 4.6], aside: around(-1.2, 0.9), tall: 0.38 })),
       lantern(room.spot(1.75, 2, -0.3), 1.1, 6),
       lantern(room.spot(4.35, 2, -0.3), 1.1, 6),
     ],
@@ -96,7 +98,7 @@ const ROOMS: readonly Theme[] = [
       mushroom(room, 5.3, -1.95, 1.9, 4),
       mushroom(room, 1.5, 1.9, 1.7, 4),
       ...[[0.8, -1.1], [1.9, -0.35], [3.9, -0.3], [2.9, 0.1], [0.75, 0.75]].map(([ahead, aside], nth) => mushroom(room, ahead!, aside!, 0.42 + 0.1 * (nth % 4))),
-      thing('bed of fern', room.place([3.9, 6.1], [0, 0.4], [room.half - 1.75, room.half], 'rock', 'shades'), room.place([3.95, 6.05], [0.4, 0.56], [room.half - 1.71, room.half - OFF], 'velvet', 'soft'), room.place([5.5, 6], [0.56, 0.7], [room.half - 1.45, room.half - 0.3], 'linen', 'soft')),
+      taking(thing('bed of fern', room.place([3.9, 6.1], [0, 0.4], [room.half - 1.75, room.half], 'rock', 'shades'), room.place([3.95, 6.05], [0.4, 0.56], [room.half - 1.71, room.half - OFF], 'velvet', 'soft'), room.place([5.5, 6], [0.56, 0.7], [room.half - 1.45, room.half - 0.3], 'linen', 'soft')), liesOn(room.place, { ahead: [3.95, 6.05], aside: [room.half - 1.75, room.half], tall: 0.56 })),
     ],
   },
   {
@@ -108,7 +110,7 @@ const ROOMS: readonly Theme[] = [
       bed(room.place, room.deep - 0.1, room.half - OFF, 1.6, { wood: 'gilt', quilt: 'velvet' }),
       table(room.place, 2, 1.3, 1.1, 0.9),
       ...[1.72, 2.28].map((ahead) => vase(room.spot(ahead, 0.77, 1.3), 0.32, 'gem')),
-      chair(room.place, 2, 0.45, 1),
+      chair(room.place, 2, drawnUp(0.85, -1, CHAIR), [0, 1]),
       couch(room.place, 4.9, -1.5, 1.5, 1),
       carpet(room, [1.2, 4.2], [-1.5, 0.2]),
       ...[[1.8, -0.7], [3.6, 0.1]].map(([ahead, aside]) => hung(room, ahead!, 2.3, aside!, 6)),
@@ -119,12 +121,12 @@ const ROOMS: readonly Theme[] = [
     room: { deep: 6.4, wide: 6.2, tall: 3.3, windows: 1 },
     wear: { floor: 'tatami', wall: 'silk', ceiling: 'beams', silk: [0.36, 0.12, 0.16], pattern: 'flowers', cloth: [0.46, 0.13, 0.2], wood: [1.1, 0.8, 0.6], stone: [0.42, 0.34, 0.32], lamp: [1, 0.74, 0.56] },
     furnish: (room) => [
-      loom(room, 1.9, -1.3),
-      stool(room, 0.95, -1.3),
+      loom(room, 2.1, -1.3),
+      stool(room, drawnUp(1.25, -1, 0.36), -1.3),
       stacked('rolls of cloth', room, { ahead: [3.4, 4.8], wall: -room.half + 0.02, girth: 0.078, paints: ['velvet', 'linen', 'silk', 'quilt', 'velvet', 'silk'], core: 'wood' }),
       ...[0.9, 1.9].map((ahead) => thing('hanging', room.place(around(ahead, 0.8), [0.9, 2.8], [room.half - 0.05, room.half], 'rug', 'soft'), room.place(around(ahead, 0.9), [2.8, 2.85], [room.half - 0.08, room.half], 'gilt', 'soft'))),
       bed(room.place, room.deep - 0.1, room.half - OFF, 1.7, { wood: 'wood', quilt: 'silk' }),
-      ...[[2.2, 0.9], [3, 0.5]].map(([ahead, aside]) => thing('cushion', room.place(around(ahead!, 0.5), [0, 0.12], around(aside!, 0.5), 'silk', 'soft'))),
+      ...[[2.2, 0.9], [3, 0.5]].map(([ahead, aside]) => cushion(room.place, ahead!, aside!, [0.5, 0.12], [0, -1], 'silk')),
       ...[[2.6, -0.1], [4.6, -1]].map(([ahead, aside]) => hung(room, ahead!, 2.3, aside!, 6)),
     ],
   },
@@ -136,7 +138,7 @@ const ROOMS: readonly Theme[] = [
       balloonBed(room, 4.6, room.half - 1.35),
       table(room.place, 1.7, -1.5, 1.4, 1),
       thing('flight plan', room.place(around(1.7, 1.1), [0.77, 0.776], around(-1.5, 0.75), 'chart', 'soft')),
-      chair(room.place, 2.75, -1.5, 1),
+      chair(room.place, drawnUp(2.4, 1, CHAIR), -1.5, [-1, 0]),
       ...[1.1, 1.7].map((ahead) => sack(room, ahead, room.half - 0.4)),
       frame(room.place, [3, 4.8], [1.1, 2.2], -room.half, 'picture', 'wood'),
       couch(room.place, 5.2, -room.half + 1.1, 1.4, 1),
@@ -163,10 +165,10 @@ const ROOMS: readonly Theme[] = [
     furnish: (room) => [
       tent(room, 0.9),
       carpet(room, [1.1, 5.8], [-2.4, 0.6]),
-      thing('low table', room.place(around(2.7, 1), [0.26, 0.33], around(-0.9, 1), 'gilt', 'shades'), room.place(around(2.7, 0.7), [0, 0.26], around(-0.9, 0.7), 'darkwood', 'soft')),
+      taking(thing('low table', room.place(around(2.7, 1), [0.26, 0.33], around(-0.9, 1), 'gilt', 'shades'), room.place(around(2.7, 0.7), [0, 0.26], around(-0.9, 0.7), 'darkwood', 'soft')), laysOn(room.place, { ahead: around(2.7, 1), aside: around(-0.9, 1), tall: 0.33 })),
       vase(room.spot(2.7, 0.33, -0.9), 0.42, 'brass'),
-      ...[[1.8, -0.9], [3.6, -0.9], [2.7, -1.9], [2.7, 0.1], [4.5, -2.4], [1.4, -2.4]].map(([ahead, aside], nth) => thing('cushion', room.place(around(ahead!, 0.55), [0, 0.16], around(aside!, 0.55), nth % 2 ? 'velvet' : 'silk', 'soft'))),
-      thing('divan', room.place([3.7, 6.1], [0, 0.34], [room.half - 1.6, room.half - OFF], 'rug', 'shades'), room.place([3.75, 6.05], [0.34, 0.5], [room.half - 1.55, room.half - OFF], 'velvet', 'soft'), room.place([5.6, 6], [0.5, 0.72], [room.half - 1.4, room.half - 0.3], 'silk', 'soft')),
+      ...([[1.8, -0.9, [1, 0]], [3.6, -0.9, [-1, 0]], [2.7, -1.9, [0, 1]], [2.7, 0.1, [0, -1]], [4.5, -2.4, [-1, 0]], [1.4, -2.4, [1, 0]]] as const).map(([ahead, aside, looks], nth) => cushion(room.place, ahead, aside, [0.55, 0.16], looks, nth % 2 ? 'velvet' : 'silk')),
+      taking(thing('divan', room.place([3.7, 6.1], [0, 0.34], [room.half - 1.6, room.half - OFF], 'rug', 'shades'), room.place([3.75, 6.05], [0.34, 0.5], [room.half - 1.55, room.half - OFF], 'velvet', 'soft'), room.place([5.6, 6], [0.5, 0.72], [room.half - 1.4, room.half - 0.3], 'silk', 'soft')), liesOn(room.place, { ahead: [3.75, 6.05], aside: [room.half - 1.6, room.half], tall: 0.5 })),
       ...[[1.7, 1.3], [3.7, -0.3]].map(([ahead, aside]) => lantern(room.spot(ahead!, 1.9, aside!), 0.75, 6)),
       lantern(room.spot(5.2, 1.8, -1.6), 0.7, 4),
     ],
@@ -177,9 +179,9 @@ const ROOMS: readonly Theme[] = [
     wear: { floor: 'mosaic', wall: 'shoji', ceiling: 'beams', silk: [0.5, 0.3, 0.36], pattern: 'flowers', cloth: [0.62, 0.22, 0.32], wood: [0.5, 0.36, 0.3], stone: [0.3, 0.46, 0.4], lamp: [1, 0.8, 0.7] },
     furnish: (room) => [
       lotusPond(room, [1, 4.1], [-room.half + 0.3, 0.6]),
-      thing('futon', room.place([4.1, 6.3], [0, 0.18], [room.half - 1.6, room.half - 0.1], 'linen', 'shades'), room.place([4.08, 5.7], [0.18, 0.27], [room.half - 1.61, room.half - 0.09], 'silk', 'soft')),
+      taking(thing('futon', room.place([4.1, 6.3], [0, 0.14], [room.half - 1.6, room.half - 0.1], 'darkwood', 'shades'), room.place([4.12, 6.28], [0.14, 0.3], [room.half - 1.59, room.half - 0.11], 'linen', 'soft'), room.place([4.11, 5.7], [0.22, 0.33], [room.half - 1.61, room.half - 0.09], 'silk', 'soft')), liesOn(room.place, { ahead: [4.1, 6.3], aside: [room.half - 1.6, room.half - 0.1], tall: 0.32 })),
       foldingScreen(room, 2.1, room.half - 0.25),
-      bench(room.place, [4.7, 6.2], -room.half + 0.4),
+      bench(room.place, [4.7, 6.2], -room.half + 0.4, 1),
       vase(room.spot(1.1, 0, room.half - 0.6), 0.9, 'marble'),
       ...[[2.5, 1.3], [4.9, -0.9]].map(([ahead, aside]) => hung(room, ahead!, 2.3, aside!, 6)),
     ],
@@ -208,7 +210,7 @@ const ROOMS: readonly Theme[] = [
       ...[[0.4, 1.9], [2.1, 3.6]].map(([from, to]) => shelf(room.place, [from!, to!], [room.half - 0.31, room.half - 0.01], 2.2, false, 'bottles')),
       barrel(room, 2.6, 0.5, 0.95),
       candle(room.spot(2.6, 0.95, 0.5)),
-      ...[[1.7, 0.5, -1], [3.5, 0.5, 1]].map(([ahead, aside, backs]) => chair(room.place, ahead!, aside!, backs as 1 | -1)),
+      ...([-1, 1] as const).map((way) => chair(room.place, drawnUp(2.6 + way * 0.35, way, CHAIR), 0.5, [way === 1 ? -1 : 1, 0])),
       ...[2, 4.4].map((ahead) => hung(room, ahead, 2.3, -0.4, 6)),
     ],
   },
@@ -220,7 +222,7 @@ const ROOMS: readonly Theme[] = [
       organ(room, 0.42, 0),
       ...[2.4, 5.6].flatMap((ahead) => [-1, 1].map((side) => pillar(room.spot(ahead, 0, side * (room.half - 0.45)), room.tall, 'marble'))),
       ...[-1, 1].map((side) => couch(room.place, 0.7, side * (room.half - 0.9), 1.3, -1, 'silk')),
-      ...[-1, 1].map((side) => bench(room.place, [3.1, 4.9], side * (room.half - 0.3))),
+      ...([-1, 1] as const).map((side) => bench(room.place, [3.1, 4.9], side * (room.half - 0.3), side === 1 ? -1 : 1)),
       crown(room, 2.8, 2.5, 0, 0.7, 12),
       crown(room, 5.4, 2.5, 0, 0.7, 12),
     ],

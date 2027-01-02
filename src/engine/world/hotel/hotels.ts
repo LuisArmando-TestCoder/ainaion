@@ -2,6 +2,7 @@
 import { add, cross, dot, normalize, scale, sub, tangentPart, type Vec3 } from '../../math/vec3.ts';
 import { type BuiltFrame, framedGround, type FramedGround, type Part, prism, rectangle } from '../bridges/index.ts';
 import { type Ball, ballRound, type Block, type BurrowStone, type Cell, grown, holderOf, middleOf, type Stone, stoneOf } from '../burrow/index.ts';
+import { type RestingPlace, restsIn } from '../resting-places.ts';
 import type { Spot } from '../roots/root-plan.ts';
 import type { RootSpace } from '../roots/root-space.ts';
 import { frontOf, type HotelFront } from './hotel-front.ts';
@@ -66,6 +67,8 @@ export const spotInHotel = ({ foot, ahead, up, aside }: BuiltFrame, world: Vec3)
 };
 
 export const worldOfHotel = ({ foot, ahead, up, aside }: BuiltFrame, spot: HotelSpot): Vec3 => add(foot, add(scale(ahead, spot[0]), add(scale(up, spot[1]), scale(aside, spot[2]))));
+
+export const hotelRests = (space: RootSpace): readonly RestingPlace[] => HOTELS.flatMap(({ furniture, frameIn }) => restsIn(frameIn(space), [...furniture.values()].flatMap(({ accepts }) => accepts)));
 
 export const hotelGround = (space: RootSpace): FramedGround => framedGround(HOTELS.map(({ solids, ball, holds, frameIn }) => ({
   ...frameIn(space),

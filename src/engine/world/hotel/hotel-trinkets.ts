@@ -4,6 +4,7 @@ import { around, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
 import { type Furnished, type PlatePart, type Rod, type Room, sorted, standing, standingIn, type Turned } from './hotel-pieces.ts';
+import { liesOn, sitsOn } from './hotel-uses.ts';
 import { wayIn } from './hotel-wonders.ts';
 
 const SCREEN = { leaves: 4, leaf: 0.45, folds: 0.13, tall: 1.7, post: 0.014, rails: [0.05, 0.42, 1.66] } as const;
@@ -135,6 +136,7 @@ export function stool({ place, spot }: Room, ahead: number, aside: number): Furn
     blocks: [place(around(ahead, 0.36), [0.34, 0.46], around(aside, 0.8), 'velvet'), place(around(ahead, 0.34), [0.3, 0.345], around(aside, 0.78), 'wood', 'soft')],
     turned: [-1, 1].flatMap((side) => [-1, 1].map((end): Turned => ({ at: spot(ahead + side * 0.125, 0, aside + end * 0.34), paint: 'wood', sides: 14, outline: leg }))),
     bodies: [place(around(ahead, 0.36), [0, 0.34], around(aside, 0.8), 'wood')],
+    accepts: [sitsOn(place, { ahead: around(ahead, 0.36), aside: around(aside, 0.8), tall: 0.46 })],
   });
 }
 
@@ -171,9 +173,10 @@ export function boat(room: Room, ahead: number, aside: number): Furnished {
   return standingIn('boat', place(around(ahead, 2 * half + 0.04), [0, 0.95], around(aside, 1.46), 'wood'), {
     blocks: [
       place(around(ahead, 1.98), [0.1, 0.5], around(aside, 0.86), 'darkwood', 'shades'),
-      place(around(ahead, 1.88), [0.5, 0.66], around(aside, 1.06), 'quilt', 'soft'),
-      place([ahead + 0.5, ahead + 0.9], [0.66, 0.78], around(aside, 0.84), 'linen', 'soft'),
+      place(around(ahead, 1.88), [0.5, 0.72], around(aside, 1.06), 'quilt', 'soft'),
+      place([ahead + 0.5, ahead + 0.9], [0.72, 0.84], around(aside, 0.84), 'linen', 'soft'),
     ],
+    accepts: [liesOn(place, { ahead: around(ahead, 1.88), aside: around(aside, 1.28), tall: 0.74 })],
     sheets: [hull(-1), hull(1)],
     rods: [-1, 1].flatMap((side) => [rail(side), ...[1, 2, 3].map((nth) => lapped(side, nth / strakes))]),
     plates: [transom(-1), transom(1)],

@@ -4,6 +4,7 @@ import { around } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
 import { type Furnished, HOTEL_PIECES, type Placed, type PlatePart, type Rod, type Room, type SheetPart, standing, standingIn, type Turned } from './hotel-pieces.ts';
+import { facing, laysOn, sitsOn, type Way } from './hotel-uses.ts';
 
 const TURN = 2 * Math.PI;
 const STAGE = { floor: 0.32, folds: 7, wide: 0.9, pelmet: 0.3 } as const;
@@ -63,6 +64,7 @@ export function teaTable({ place, spot }: Room, ahead: number, aside: number): F
   const cups = [[-0.35, 0.2], [0.3, 0.25], [-0.25, -0.25], [0.38, -0.2]] as const;
   const at = spot(ahead, 0.36, aside);
   return standing('tea table', {
+    accepts: [laysOn(place, { ahead: around(ahead, 1.3), aside: around(aside, 0.9), tall: 0.36 })],
     blocks: [
       place(around(ahead, 1.3), [0.29, 0.36], around(aside, 0.9), 'lacquer', 'shades'),
       ...[-1, 1].flatMap((one) => [-1, 1].map((other) => place(around(ahead + one * 0.56, 0.08), [0, 0.29], around(aside + other * 0.36, 0.08), 'lacquer', 'soft'))),
@@ -201,12 +203,12 @@ export function shipsWheel(room: Room, ahead: number, aside: number): Furnished 
   });
 }
 
-export function chest(place: Placed, ahead: number, aside: number): Furnished {
+export function chest(place: Placed, ahead: number, aside: number, looks: Way): Furnished {
   return standing('chest', { blocks: [
     place(around(ahead, 0.95), [0, 0.42], around(aside, 0.5), 'wood', 'shades'),
     place(around(ahead, 0.97), [0.42, 0.56], around(aside, 0.52), 'darkwood', 'soft'),
     ...[-0.32, 0.32].map((away) => place(around(ahead + away, 0.06), [0, 0.57], around(aside, 0.54), 'brass', 'soft')),
-  ] });
+  ], accepts: [sitsOn(facing(place, ahead, aside, [0, looks]), { ahead: around(0, 0.5), aside: around(0, 0.95), tall: 0.57 })] });
 }
 
 const CHESSMEN = {

@@ -1,5 +1,5 @@
 /** @central What stands in a chalet, each thing a component of its own: made round its own middle, facing along x, with its sizes in FURNITURE, a body for the feet, and its own lamps and flames. A small thing that lies on a larger one belongs to it (`laden`), so a table is moved with its books. Nothing here knows the house: chalet-rooms.ts says where each thing goes. */
-import { type Hold, movedAccepting, SMALL_THING, takesSitter, takesSleeper, takesThings } from '../../mappings/levels/index.ts';
+import { type Hold, LEVEL_0, movedAccepting, SMALL_THING, takesSitter, takesSleeper, takesThings } from '../../mappings/levels/index.ts';
 import { boxOf, type Range, type Spot } from './chalet-measures.ts';
 import type { FinishName } from './chalet-finishes.ts';
 import { around, block, type Cloth, cushion, type Flame, type Lamp, leaf, movedThing, type PieceMade, rod, sizeOf, type Solid, thingSolids, turned, turnedBy } from './chalet-solids.ts';
@@ -8,7 +8,7 @@ export const FURNITURE = {
   sofa: { seat: 0.44, deep: 0.92, arm: 0.17, back: 0.86, armTall: 0.62 },
   armchair: { wide: 0.86, deep: 0.88 },
   table: { half: [0.62, 0.42], tall: 0.43 },
-  dining: { radius: 0.58, tall: 0.75, seat: 0.46, stepsIn: 0.58 },
+  dining: { radius: 0.58, tall: 0.75, seat: 0.46 },
   bed: { long: 2.12, wide: 1.72, tall: 0.62 },
   lampPower: { floor: 3.4, table: 2.6, bedside: 1.5, chandelier: 9, pendant: 3 },
 } as const;
@@ -228,7 +228,7 @@ const bowlOf = (finish: FinishName, fruit?: FinishName): PieceMade => ({
 });
 
 export const chairsAbout = ([x, y, z]: Spot, seats: readonly number[]): readonly Laid[] => {
-  const out = F.dining.radius + F.dining.stepsIn + 0.2;
+  const out = F.dining.radius + LEVEL_0.sits.stepsIn + 0.2;
   return seats.map((turn) => [chair(), [x + Math.cos(turn) * out, y, z + Math.sin(turn) * out], turn + Math.PI]);
 };
 

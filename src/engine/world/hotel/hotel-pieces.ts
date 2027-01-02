@@ -1,8 +1,10 @@
 /** @central The pieces a room of the hotel is furnished with: seats, tables, shelves, beds, plants, pillars, basins and lamps, each a component of its own with its sizes in one table, and the wonders that only one room has. A piece says what is drawn of it, what a body meets of it, what light it gives, and which place it takes up, so that no two pieces can ever stand in one another unseen. */
+import type { Accepting } from '../../mappings/levels/index.ts';
 import { type Boulder, curvedProfile, type PlainLimb, type Plate, postOutline, type Raised, type SheetAt } from '../../mappings/geometry/index.ts';
 import { around, type Block, block, boundsOf, type Cell, middleOf, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelFinish, HotelPaint } from './hotel-paints.ts';
+import { facing, laysOn, liesOn, type Looks, sitsOn, type Way } from './hotel-uses.ts';
 
 export const HOTEL_PIECES = {
   chair: { leg: 0.045, spread: 0.17, seat: [0.44, 0.42], sits: [0.44, 0.49], back: 1.05, rails: [0.62, 0.78, 0.94] },
@@ -99,6 +101,7 @@ export interface Furnished {
   readonly lamps: readonly Lamp[];
   readonly bodies: readonly Block[];
   readonly stands: readonly Stand[];
+  readonly accepts: readonly Accepting[];
 }
 
 export type Furnishing = Partial<Furnished>;
@@ -116,6 +119,7 @@ export const together = (parts: readonly Furnishing[]): Furnished => ({
   lamps: parts.flatMap(({ lamps = [] }) => lamps),
   bodies: parts.flatMap(({ bodies = [] }) => bodies),
   stands: parts.flatMap(({ stands = [] }) => stands),
+  accepts: parts.flatMap(({ accepts = [] }) => accepts),
 });
 
 export const boxOfTurned = ({ at, outline }: Turned): Block => {
@@ -235,15 +239,20 @@ const legOf = (ahead: number, aside: number, wide: number, up: Reach, place: Pla
   return { at: [(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2], paint, sides: 10, outline: postOutline(high[1] - low[1], wide / 2) };
 };
 
-export function chair(place: Placed, ahead: number, aside: number, backs: 1 | -1): Furnished {
+export function chair(room: Placed, ahead: number, aside: number, looks: Looks): Furnished {
   const { leg, spread, seat, sits, back, rails } = HOTEL_PIECES.chair;
-  const behind = ahead + backs * (spread + 0.02);
+  const place = facing(room, ahead, aside, looks);
+  const behind = -spread - 0.02;
   const pair = [-spread, spread];
-  return standing('chair', { turned: pair.flatMap((one) => pair.map((other) => legOf(ahead + one, aside + other, leg, [0, sits[0]], place, 'darkwood'))), blocks: [
-    place(around(ahead, seat[0]), sits, around(aside, seat[1]), 'wood', 'shades'),
-    ...pair.map((other) => place(around(behind, leg), [sits[1], back], around(aside + other, leg), 'darkwood', 'soft')),
-    ...rails.map((up) => place(around(behind, 0.025), [up, up + 0.08], around(aside, 2 * spread), 'wood', 'soft')),
-  ] });
+  return standing('chair', {
+    turned: pair.flatMap((one) => pair.map((other) => legOf(one, other, leg, [0, sits[0]], place, 'darkwood'))),
+    blocks: [
+      place(around(0, seat[0]), sits, around(0, seat[1]), 'wood', 'shades'),
+      ...pair.map((other) => place(around(behind, leg), [sits[1], back], around(other, leg), 'darkwood', 'soft')),
+      ...rails.map((up) => place(around(behind, 0.025), [up, up + 0.08], around(0, 2 * spread), 'wood', 'soft')),
+    ],
+    accepts: [sitsOn(place, { ahead: [behind, seat[0] / 2], aside: around(0, seat[1]), tall: sits[1] })],
+  });
 }
 
 export function table(place: Placed, ahead: number, aside: number, long: number, wide: number): Furnished {
@@ -251,15 +260,20 @@ export function table(place: Placed, ahead: number, aside: number, long: number,
   return standing('table', { turned: [-1, 1].flatMap((one) => [-1, 1].map((other) => legOf(ahead + one * (long / 2 - inset), aside + other * (wide / 2 - inset), leg, [0, frame[1]], place, 'darkwood'))), blocks: [
     place(around(ahead, long - 0.12), frame, around(aside, wide - 0.12), 'darkwood', 'soft'),
     place(around(ahead, long), [frame[1], top], around(aside, wide), 'wood', 'shades'),
-  ] });
+  ], accepts: [laysOn(place, { ahead: around(ahead, long), aside: around(aside, wide), tall: top })] });
 }
 
-export function bench(place: Placed, ahead: Reach, aside: number): Furnished {
+export function bench(room: Placed, ahead: Reach, aside: number, looks: Way): Furnished {
   const { leg, frame, top } = HOTEL_PIECES.bench;
-  return standing('bench', { blocks: [
-    place(ahead, [frame, top], around(aside, 0.32), 'wood', 'shades'),
-    ...[ahead[0] + 0.2, (ahead[0] + ahead[1]) / 2, ahead[1] - 0.2].map((at) => place(around(at, leg), [0, frame], around(aside, 0.26), 'darkwood', 'soft')),
-  ] });
+  const long = ahead[1] - ahead[0];
+  const place = facing(room, (ahead[0] + ahead[1]) / 2, aside, [0, looks]);
+  return standing('bench', {
+    blocks: [
+      place(around(0, 0.32), [frame, top], around(0, long), 'wood', 'shades'),
+      ...[0.2 - long / 2, 0, long / 2 - 0.2].map((at) => place(around(0, 0.26), [0, frame], around(at, leg), 'darkwood', 'soft')),
+    ],
+    accepts: [sitsOn(place, { ahead: around(0, 0.32), aside: around(0, long), tall: top })],
+  });
 }
 
 export function shelf(place: Placed, ahead: Reach, aside: Reach, tall: number, isFacingOn: boolean, holds: 'books' | 'bottles' = 'books'): Furnished {
@@ -300,7 +314,7 @@ export function bed(place: Placed, head: number, wall: number, wide: number, { w
     ...ends.map((ahead) => place(around(ahead, 0.06), [tall - 0.11, tall - 0.03], across, wood, 'soft')),
     ...sides.map((aside) => place([foot, head], [tall - 0.11, tall - 0.03], around(aside, 0.06), wood, 'soft')),
     place([foot + 0.02, head - 0.02], [tall - 0.03, tall], across, quilt, 'soft'),
-  ] });
+  ], accepts: [liesOn(place, { ahead: [foot + 0.05, head - 0.05], aside: across, tall: 0.63 })] });
 }
 
 const spotBy = (place: Placed) => (ahead: number, up: number, aside: number): HotelSpot => place([ahead, ahead], [up, up], [aside, aside], 'wood').low;
@@ -321,6 +335,7 @@ export function couch(place: Placed, ahead: number, aside: number, wide: number,
     return spot(behind - backs * camel.girth, back - camel.girth - camel.falls * share ** 2, aside + (share * (wide - camel.girth)) / 2);
   });
   return standing('couch', {
+    accepts: [sitsOn(place, { ahead: sorted(front, behind - backs * 0.2), aside: around(aside, inner), tall: sits }, backs === 1 ? -1 : 1)],
     bodies: [place(around(ahead, deep), [0, sits], around(aside, wide), paint)],
     turned: [front + backs * 0.07, behind - backs * 0.07].flatMap((at) => sides.map((side): Turned => ({ at: spot(at, 0, aside + side * (wide / 2 - 0.07)), paint: 'darkwood', sides: 10, outline: [[0.018, 0], [0.03, 0.02], [0.022, 0.045], [0.04, foot]] }))),
     rods: [

@@ -5,7 +5,7 @@ export const PERSON = 'person';
 export const SMALL_THING = 'small thing';
 
 export const LEVEL_0 = {
-  sits: { fromFront: 0.28, backOf: 0.13, leansAt: 0.2, mostLean: 14, tall: 2.2, kilograms: 220, apart: 0.5 },
+  sits: { fromFront: 0.28, backOf: 0.13, leansAt: 0.2, mostLean: 14, tall: 2.2, kilograms: 220, apart: 0.5, stepsIn: 0.58 },
   lies: { lane: 0.8, tall: 0.9, kilograms: 180 },
   stands: { most: 24, tall: 0.6, kilograms: 12, apart: 0.02, rim: 0.02 },
 } as const;
@@ -20,11 +20,11 @@ interface Seat {
 }
 
 export function takesSitter({ front, back, tall, half, turn = 0, reclined }: Seat): Accepting {
-  const { fromFront, backOf, leansAt, mostLean, apart, ...limits } = LEVEL_0.sits;
+  const { fromFront, backOf, leansAt, mostLean, apart, tall: room, kilograms } = LEVEL_0.sits;
   const inside = Math.min(reclined?.fromFront ?? fromFront, (front - back) / 2);
   const behind = front - inside - back - backOf;
   const leans = reclined?.leans ?? mostLean * Math.max(0, Math.min(1, behind / leansAt));
-  return { takes: PERSON, how: { does: 'sits', leans }, where: { at: [(front - inside) * Math.cos(turn), 0, (front - inside) * Math.sin(turn)], tall, turn, half, deep: inside }, limits: { ...limits, apart, most: Math.max(1, Math.floor((2 * half) / apart)) } };
+  return { takes: PERSON, how: { does: 'sits', leans }, where: { at: [(front - inside) * Math.cos(turn), 0, (front - inside) * Math.sin(turn)], tall, turn, half, deep: inside }, limits: { tall: room, kilograms, apart, most: Math.max(1, Math.floor((2 * half) / apart)) } };
 }
 
 export function takesSleeper({ tall, half, deep, turn = 0, at = [0, 0, 0] }: Pick<Patch, 'tall' | 'half' | 'deep'> & Partial<Pick<Patch, 'turn' | 'at'>>): Accepting {

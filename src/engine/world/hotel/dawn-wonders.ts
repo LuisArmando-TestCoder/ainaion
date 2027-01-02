@@ -4,6 +4,7 @@ import { around, type Reach } from '../burrow/index.ts';
 import type { HotelSpot } from './hotel-measures.ts';
 import type { HotelPaint } from './hotel-paints.ts';
 import { basin, type Furnished, type Furnishing, type PlatePart, type Rod, type Room, type SheetPart, type Solid, standing, standingIn, together, type Turned } from './hotel-pieces.ts';
+import { laysOn, liesOn } from './hotel-uses.ts';
 import { bodyOf, wayIn } from './hotel-wonders.ts';
 
 const TURN = 2 * Math.PI;
@@ -175,6 +176,7 @@ export function loom({ place, spot }: Room, ahead: number, aside: number): Furni
   const beam = (along: number, up: number, girth: number, paint: HotelPaint): Rod => ({ paint, sides: 14, points: [-1, 1].map((side) => spot(ahead + along, up, aside + side * (wide / 2 + 0.1))), girths: [girth, girth] });
   const at = (nth: number): number => aside - (wide - 0.3) / 2 + (nth / (threads - 1)) * (wide - 0.3);
   return standingIn('loom', place(around(ahead, 1.36), [0, 1.9], around(aside, wide + 0.2), 'wood'), {
+    bodies: [place(around(ahead, 1.3), [0, 0.78], around(aside, wide + 0.1), 'wood')],
     blocks: [
       ...[-0.6, 0.6].flatMap((along) => [-1, 1].map((side) => place(around(ahead + along, 0.1), [0, along < 0 ? 1.1 : 1.9], around(aside + side * wide / 2, 0.1), 'wood', 'soft'))),
       ...[-1, 1].map((side) => place([ahead - 0.55, ahead + 0.55], [0.28, 0.36], around(aside + side * wide / 2, 0.07), 'wood', 'soft')),
@@ -199,12 +201,13 @@ export function balloonBed({ place, spot, tall }: Room, ahead: number, aside: nu
   const at = spot(ahead, 0, aside);
   const top = tall - 0.06;
   return standing('balloon', {
+    accepts: [liesOn(place, { ahead: around(ahead, long - 0.2), aside: around(aside, wide), tall: rim })],
     blocks: [
       ...[-1, 1].map((side) => place([ahead - long / 2, ahead + long / 2], [0, rim], around(aside + side * (wide / 2 - 0.05), 0.1), 'wood', side > 0 ? 'solid' : 'shades')),
       ...[-1, 1].map((end) => place(around(ahead + end * (long / 2 - 0.05), 0.1), [0, rim + (end > 0 ? 0.25 : 0)], around(aside, wide), 'wood')),
       place([ahead - long / 2 + 0.1, ahead + long / 2 - 0.1], [0.1, 0.55], around(aside, wide - 0.2), 'linen', 'shades'),
-      place([ahead - long / 2 + 0.1, ahead + long / 2 - 0.7], [0.5, 0.6], around(aside, wide - 0.2), 'quilt', 'soft'),
-      place([ahead + long / 2 - 0.6, ahead + long / 2 - 0.2], [0.55, 0.68], around(aside, wide - 0.5), 'linen', 'soft'),
+      place([ahead - long / 2 + 0.1, ahead + long / 2 - 0.7], [0.5, rim - 0.02], around(aside, wide - 0.2), 'quilt', 'soft'),
+      place([ahead + long / 2 - 0.6, ahead + long / 2 - 0.2], [0.55, 0.8], around(aside, wide - 0.5), 'linen', 'soft'),
     ],
     rods: [
       ...[-1, 1].flatMap((end) => [-1, 1].flatMap((side): readonly Rod[] => {
@@ -320,11 +323,12 @@ export function lotusPond({ place, spot }: Room, ahead: Reach, aside: Reach): Fu
   });
 }
 
-export function barrel({ spot }: Room, ahead: number, aside: number, tall = 1.1): Furnished {
+export function barrel({ place, spot }: Room, ahead: number, aside: number, tall = 1.1): Furnished {
   const at = spot(ahead, 0, aside);
   const wide = tall * 0.36;
   const hoop = (up: number, radius: number): Turned => ({ at, paint: 'iron', sides: 24, outline: [[radius, up], [radius + 0.012, up + 0.01], [radius + 0.012, up + 0.05], [radius, up + 0.06]] });
   return standing('barrel', {
+    accepts: [laysOn(place, { ahead: around(ahead, 1.4 * wide * 0.74), aside: around(aside, 1.4 * wide * 0.74), tall: tall - 0.03 })],
     turned: [{ at, paint: 'wood', sides: 24, outline: [...curvedProfile([[wide * 0.8, 0], [wide * 0.95, tall * 0.25], [wide, tall * 0.5], [wide * 0.95, tall * 0.75], [wide * 0.8, tall]], 2), [wide * 0.74, tall], [wide * 0.73, tall - 0.03], [0.005, tall - 0.03]] }, hoop(tall * 0.12, wide * 0.88), hoop(tall * 0.34, wide * 0.985), hoop(tall * 0.62, wide * 0.985), hoop(tall * 0.82, wide * 0.9)],
     bodies: [bodyOf(at, wide * 0.8, tall)],
   });
