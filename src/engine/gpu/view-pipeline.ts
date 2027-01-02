@@ -262,6 +262,11 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     colorAttachments: [{ view: scene.color.createView(), loadOp: 'load', storeOp: 'store' }],
     depthStencilAttachment: { view: scene.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' },
   });
+  const overSolids = (scene: SceneTargets): GPURenderPassDescriptor => ({
+    label: 'hidden figure',
+    colorAttachments: [{ view: scene.color.createView(), loadOp: 'load', storeOp: 'store' }],
+    depthStencilAttachment: { view: scene.depth.createView(), depthReadOnly: true },
+  });
   let open: GPUCommandEncoder | undefined;
   const encoder = (): GPUCommandEncoder => (open ??= stopwatch.time(device.createCommandEncoder()));
   const submit = (): void => {
@@ -367,15 +372,24 @@ export function* createViewPipelinePatiently(device: GPUDevice, passes: ScenePas
     return { chunksDrawn: land.chunks, triangles: land.triangles + built + temple + wooden + gliderTriangles + shipTriangles + interiorTriangles + giantTriangles };
   };
 
-  const traveller: Stage = ({ view, scene, output, region, runs, encoder }) => {
-    const seen = view.figure;
-    if (!seen || sameLens(view, seen) || !runs('figure')) return {};
-    describe({ ...view, ...seen }, output);
-    const pass = encoder().beginRenderPass(kept(scene));
+  const inPassOver = ({ scene, region, encoder }: Shot, drawn: GPURenderPassDescriptor, draw: (pass: GPURenderPassEncoder) => void): void => {
+    const pass = encoder().beginRenderPass(drawn);
     confine(pass, region, scene.color);
-    figure.draw(pass);
+    draw(pass);
     pass.end();
-    describe(view, output);
+  };
+  const traveller: Stage = (shot) => {
+    const { view, scene, output, beyond, isMouthOpen, runs } = shot;
+    const seen = view.figure;
+    if (!seen || !runs('figure')) return {};
+    const isElsewhere = !sameLens(view, seen);
+    const hasHole = beyond !== undefined || isMouthOpen;
+    if (isElsewhere) {
+      describe({ ...view, ...seen }, output);
+      inPassOver(shot, kept(scene), figure.draw);
+    }
+    if (!hasHole && !view.white) inPassOver(shot, overSolids(scene), (pass) => figure.drawHidden(pass, scene));
+    if (isElsewhere) describe(view, output);
     return {};
   };
 

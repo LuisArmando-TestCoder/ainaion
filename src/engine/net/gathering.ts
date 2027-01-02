@@ -5,6 +5,7 @@ import { type GatesAt, NO_GATES } from './gates.ts';
 import type { Dial, Link } from './link.ts';
 import { type Belongings, belongingsIn, belongingsRow, colourIn, NO_BELONGINGS, wayPartOf } from './belongings-wire.ts';
 import { belongingsHolderIn, browserNote, lengthOf, NOTE_SLOT, OWN_BELONGINGS_SLOT, OWN_SLOT, OWN_THINGS_SLOT, readRelayNote, relayKnowsBelongings, relayKnowsThings, SEATS_MOST } from './notes.ts';
+import { NO_COLOUR } from './person-colour.ts';
 import { type Person, personIn, rowOf } from './person-wire.ts';
 import { createPlayback, type Playback } from './playback.ts';
 import { createReconciling } from './reconciling.ts';
@@ -43,6 +44,7 @@ export interface Gathering {
   readonly ways: () => ReadonlyMap<number, SharedWay>;
   readonly nearest: (from: Vec3) => Person | undefined;
   readonly push: () => Vec3;
+  readonly ownColour: () => number;
 }
 
 interface Belonging {
@@ -75,6 +77,7 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
   let sinceWord = 0;
   let lastBehind = 0;
   let push = NO_PUSH;
+  let ownColour = NO_COLOUR;
   let isHere: (person: Person) => boolean = () => true;
 
   const hearOf = (seat: number, row: Int32Array, withThem: Int32Array | undefined): void => {
@@ -95,7 +98,8 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
     belonging.set(holder, { row, way });
   };
   const heed = (row: Int32Array, answers: number): void => {
-    const { here, seat, shift } = readRelayNote(row);
+    const { here, seat, shift, colour } = readRelayNote(row);
+    ownColour = colour;
     if (call.seat === NO_SEAT && here.every((one) => one === seat)) things.bringAll();
     [call.seat, call.knowsBelongings, call.knowsThings] = [seat, relayKnowsBelongings(row), relayKnowsThings(row)];
     call.reconciling.judged(answers, shift);
@@ -202,5 +206,6 @@ export function createGathering(dial: Dial, gatesAt: GatesAt = NO_GATES, thingsH
     ways: () => new Map([...belonging].flatMap(([holder, { way }]) => (way && seats.has(holder) ? [[holder, way] as const] : []))),
     nearest: (from) => nearestFirst(others(), from)[0],
     push: () => push,
+    ownColour: () => ownColour,
   };
 }

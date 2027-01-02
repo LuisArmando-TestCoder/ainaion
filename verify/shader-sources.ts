@@ -73,7 +73,7 @@ import { ruinInkWgsl } from '../src/engine/gpu/shaders/ruin-ink.wgsl.ts';
 import { sanctuaryWgsl } from '../src/engine/gpu/shaders/sanctuary.wgsl.ts';
 import { WHITE_FLOOR_WGSL, WHITE_SHOWN_WGSL } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { WHITE_ROOM_BOX_WGSL, whiteRoomFigureWgsl } from '../src/engine/gpu/shaders/white-room.wgsl.ts';
-import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
+import { figureWgsl, hiddenFigureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { SAND_STEP_WGSL } from '../src/engine/gpu/shaders/sand.wgsl.ts';
 import { glowTreeDrawWgsl } from '../src/engine/gpu/shaders/glow-tree.wgsl.ts';
 import { type GrassLayer, type GrassLayout, layoutOf } from '../src/engine/world/grass-field.ts';
@@ -261,6 +261,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'white room': WHITE_ROOM_BOX_WGSL,
   'white room being': whiteRoomFigureWgsl(FIGURE_BONES.length),
   figure: figureWgsl(plan, FIGURE_BONES.length),
+  'hidden figure': hiddenFigureWgsl(plan, FIGURE_BONES.length),
   creatures: creatureWgsl(plan),
   rowboats: rowboatWgsl(underSky(plan)),
   'rowboats under the stone': rowboatWgsl(UNDER_STONE),

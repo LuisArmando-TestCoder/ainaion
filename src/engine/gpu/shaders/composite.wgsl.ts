@@ -371,6 +371,13 @@ fn isVoid(pixel: vec2i) -> bool {
   return textureLoad(sceneColor, inside, 0).a < VOID_MARK_BELOW && textureLoad(sceneDepth, inside, 0) > 0.0;
 }
 
+fn beingMark(pixel: vec2i) -> f32 {
+  if (isVoid(pixel)) {
+    return VOID_MARK;
+  }
+  return select(1.0, BODY_MARK, carriesBodyMark(textureLoad(sceneColor, pixel, 0).a));
+}
+
 ${UNDERWATER_WGSL}
 ${nightWgsl(plan.recipe.night)}
 ${EMBER_DUSK_WGSL}
@@ -450,7 +457,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   color = color * (1.0 - beforeAir.a) + beforeAir.rgb;
   color = atMidnight(color, direction, limit, depth <= 0.0 && !submerged, submerged);
   color = atEmberDusk(color, surfaceSeen, direction, limit, depth <= 0.0 && !submerged, submerged);
-  return vec4f(color * select(waterline(lens), 1.0, isMirrored()), select(1.0, 0.0, isVoid(pixel)));
+  return vec4f(color * select(waterline(lens), 1.0, isMirrored()), beingMark(pixel));
 }
 `;
 }

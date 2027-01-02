@@ -3,13 +3,13 @@ import { type BodyPose, createWardrobe, DRAWN_BONES } from '../engine/body/index
 import { type Likeness, type PeopleMotion } from '../engine/anim/index.ts';
 import type { FarPerson, FrameView } from '../engine/gpu/index.ts';
 import { add, cross, distanceBetween, DUAL_QUATERNION_FLOATS, length, normalize, scale, sub, tangentPart, type Vec3 } from '../engine/math/index.ts';
-import { createGathering, type Dial, NO_PUSH, type Own, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, type ThingsHere, webDial } from '../engine/net/index.ts';
+import { createGathering, type Dial, NO_COLOUR, NO_PUSH, type Own, type OwnedVessel, RELAY, type SharedWay, STANDING_APART, type Person, type ThingsHere, webDial } from '../engine/net/index.ts';
 import { metresFromNearest, type PortalPair } from '../engine/world/index.ts';
 import { gatesAt, type Half, halvesOf } from './half-through.ts';
 import { boardCasting, boardOnThisSide, boardRowOf } from './shared-boards.ts';
 import { shadowCasters } from './shadow-casters.ts';
 
-export const OTHERS = { mostShown: 12, mostCasting: 4, farthest: 400, closest: STANDING_APART.metres, coated: 1, meetsAt: 1.4, bakedBeyond: 35, unseenRadians: 0.0015 } as const;
+export const OTHERS = { mostShown: 12, mostCasting: 4, farthest: 400, closest: STANDING_APART.metres, coated: 0, meetsAt: 1.4, bakedBeyond: 35, unseenRadians: 0.0015 } as const;
 export const LIVE_RELAY = 'wss://ainaion-server.onrender.com';
 
 const AT_HOME = ['localhost', '127.0.0.1'];
@@ -39,6 +39,7 @@ export interface Company {
   readonly setOn: (isOn: boolean) => void;
   readonly step: (own: Own, isInWorld: boolean, seconds: number, ways?: readonly PortalPair[]) => void;
   readonly push: () => Vec3;
+  readonly ownColour: () => number;
   readonly vessels: () => readonly OwnedVessel[];
   readonly ways: () => ReadonlyMap<number, SharedWay>;
   readonly shown: (eyes: readonly Vec3[], being: Standpoint) => CompanyShown;
@@ -106,6 +107,7 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
       if (gathering && gathering.others().length > 0) bakeSteps();
     },
     push: () => gathering?.push() ?? NO_PUSH,
+    ownColour: () => gathering?.ownColour() ?? NO_COLOUR,
     vessels: () => (isAmongOthers && gathering ? gathering.vessels() : []),
     ways: () => (isAmongOthers && gathering ? gathering.ways() : NO_WAYS),
     shown: (eyes, being) => {
@@ -117,16 +119,16 @@ export function createCompany(dial: Dial | undefined, page: Document, signal: Ab
       const people: FarPerson[] = [];
       halves.forEach((half) => {
         const { person, clip } = half;
-        const { body, pose, forward } = person;
+        const { body, pose, forward, colour = NO_COLOUR } = person;
         const metres = metresOff(person);
         const isFull = posed.length === OTHERS.mostShown;
         const likeness = steps && (isFull || metres > OTHERS.bakedBeyond) ? steps.likenessOf(body, pose, forward) : undefined;
-        if (likeness && (isFull || isUnseen(likeness, metres))) people.push({ ...likeness, body, clip, coated: OTHERS.coated });
+        if (likeness && (isFull || isUnseen(likeness, metres))) people.push({ ...likeness, body, clip, coated: OTHERS.coated, colour });
         else if (!isFull) posed.push(half);
       });
       return {
         crowd: steps && { steps, people },
-        visitors: posed.map(({ person: { body, pose, hands, headTurn, chestSwell }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body })),
+        visitors: posed.map(({ person: { body, pose, hands, headTurn, chestSwell, colour = NO_COLOUR }, clip }, index) => ({ bones: wardrobe[body].skinning.boneDualQuaternions(pose, headTurn, chestSwell, wardrobe[body].fitHands(hands), bones[index]), clip, coated: OTHERS.coated, body, colour })),
         casting: halves.slice(0, OTHERS.mostCasting).map(({ person: { pose, board } }) => [...shadowCasters(pose), ...(board ? boardCasting(board) : [])]),
         boards: halves.flatMap((half) => boardOnThisSide(half) ?? []).map(boardRowOf),
       };

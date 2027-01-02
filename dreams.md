@@ -794,3 +794,10 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Small things could be seen but not reached.** They stood in the middle of a wide table, farther in than an arm goes. Set a thing less than 0.35 m from an edge somebody can stand at. Check: `every small thing in both hotels is within reach of somebody beside it`.
 - **Two houses with things in them overwrote each other.** Each thing was numbered within its own house and written to one shared list. `createHandling` now numbers all things of all places in one run, and a hotel that is built mirrored takes hold from the right all the same.
 - **The body rose in one frame on the way to a cup.** The seat of a chair beside the table counted as a stair, as it once did on the way to a seat. `staysOnFloor` now holds for both.
+## Bodies of the players
+
+- **The flat black shape stood in plain sight where nothing hid the being.** It was the only way the being was drawn, everywhere. Now it is a real body, painted and lit by `person-light.wgsl.ts`, and the black shape with the golden line is laid only over what stands before it, judged pixel by pixel from the depth that was drawn (`hiddenFigureWgsl`), so it needs no list of rooms. Check: `the black shape is drawn only over what hides the being`.
+- **O was told that others were already seen in full colour, and they were black as well.** `OTHERS.coated` was 1. Read the number that decides before telling O what a picture shows. No check.
+- **A colour from an address could give the address away.** The server digests the address with a secret key and forgets it, and only a number from 1 to 192 leaves `server/line-colour.ts`. Check: `tests/person-colour.test.ts`.
+- **A shader with one function written twice passed the types and the lint, and the world opened without its body.** The test that sees it was there and was not run. It is part of the handover now. Check: `npm run shaders:sound`.
+- **Two threads used the same free bit of the wire at the same time.** Ask the thread that owns a wire before taking a bit, and let what a person shows travel in the one row of `belongings-wire.ts`. No check.

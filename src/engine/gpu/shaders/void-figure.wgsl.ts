@@ -1,4 +1,4 @@
-import { haloBearings, VOID_FIGURE as LOOK } from '../../world/void-figure.ts';
+import { haloBearings, HIDDEN_BODY, hidingPatch, VOID_FIGURE as LOOK } from '../../world/void-figure.ts';
 
 const f = (value: number): string => value.toFixed(4);
 const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join(', ')})`;
@@ -6,6 +6,33 @@ const rgb = (colour: readonly number[]): string => `vec3f(${colour.map(f).join('
 export const VOID_MARK_WGSL = `
 const VOID_MARK = ${f(LOOK.mark)};
 const VOID_MARK_BELOW = ${f(LOOK.markBelow)};
+const BODY_MARK = ${f(LOOK.bodyMark)};
+
+fn carriesBodyMark(mark: f32) -> bool {
+  return mark > ${f(LOOK.bodyMarks[0])} && mark < ${f(LOOK.bodyMarks[1])};
+}
+`;
+
+const PATCH = hidingPatch();
+
+export const HIDDEN_BODY_WGSL = `
+const HIDING_PATCH = array<vec2f, ${PATCH.length}>(${PATCH.map(([x, y]) => `vec2f(${f(x)}, ${f(y)})`).join(', ')});
+
+fn beforeTheBody(world: vec3f) -> vec3f {
+  let toEye = frame.camera.xyz - world;
+  let metres = length(toEye);
+  return world + toEye / max(metres, 1e-4) * min(${f(HIDDEN_BODY.metresBefore)}, 0.5 * metres);
+}
+
+fn isCoveredAt(pixel: vec2f, depth: f32) -> bool {
+  let scale = max(1.0, frame.screen.y / ${f(LOOK.referenceHeight)});
+  var covered = 0.0;
+  for (var tap = 0; tap < ${PATCH.length}; tap++) {
+    let at = clamp(pixel + HIDING_PATCH[tap] * scale, vec2f(0.0), frame.screen.xy - 1.0);
+    covered += select(0.0, ${f(1 / PATCH.length)}, textureLoad(sceneDepth, vec2i(at), 0) > depth);
+  }
+  return covered >= ${f(HIDDEN_BODY.covers)};
+}
 `;
 
 export const HALO_WGSL = `

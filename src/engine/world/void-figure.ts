@@ -1,6 +1,9 @@
+/** @central How the being is known in a picture and how it shows through what hides it. Its lit body carries `bodyMark`; only where something stands before it is it drawn as a black shape with a golden line, which carries `mark`. HIDDEN_BODY says what counts as hiding: whatever stands at least `metresBefore` nearer to the eye and covers `covers` of the small patch round a pixel, so neither the staff on the back nor a blade of grass brings the shape out. */
 export const VOID_FIGURE = {
   mark: 0,
   markBelow: 0.5,
+  bodyMark: 0.7,
+  bodyMarks: [0.6, 0.78],
   rimPixels: 1.6,
   glowPixels: 5,
   referenceHeight: 720,
@@ -15,14 +18,20 @@ export const VOID_FIGURE = {
   figureReach: 2.6,
 } as const;
 
+export const HIDDEN_BODY = { metresBefore: 1, covers: 0.9, rings: [3, 9], bearings: 6 } as const;
+
 export type Offset = readonly [number, number];
 
-export function haloBearings(): Offset[] {
-  return Array.from({ length: VOID_FIGURE.bearings }, (_, bearing) => {
-    const angle = (2 * Math.PI * bearing) / VOID_FIGURE.bearings;
+function evenBearings(count: number, turned = 0): Offset[] {
+  return Array.from({ length: count }, (_, bearing) => {
+    const angle = (2 * Math.PI * (bearing + turned)) / count;
     return [Math.cos(angle), Math.sin(angle)];
   });
 }
+
+export const haloBearings = (): Offset[] => evenBearings(VOID_FIGURE.bearings);
+
+export const hidingPatch = (): Offset[] => HIDDEN_BODY.rings.flatMap((pixels, ring) => evenBearings(HIDDEN_BODY.bearings, ring / 2).map(([x, y]): Offset => [x * pixels, y * pixels]));
 
 export function pixelsAt(reference: number, screenHeight: number): number {
   return Math.max(1, (reference * screenHeight) / VOID_FIGURE.referenceHeight);

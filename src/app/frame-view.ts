@@ -3,6 +3,7 @@ import { type BodyPose, DRAWN_BONES, type HandsPose } from '../engine/body/index
 import { BLOT_FLOATS, CAPSULE_FLOATS, type DugView, type FrameView, MOST_BLOTS, MOST_CAPSULES, type SanctuaryShown, rodsCasting, packCapsules, packBlots, WENDIGO_BONES, WENDIGO_COPIES } from '../engine/gpu/index.ts';
 import { creatureCapsules } from '../engine/life/index.ts';
 import { DUAL_QUATERNION_FLOATS, length } from '../engine/math/index.ts';
+import { NO_COLOUR } from '../engine/net/index.ts';
 import { type ShownForm, type Simulation, type Wendigo } from '../engine/physics/index.ts';
 import { MOON, moonPosition, eyesThrough, OPEN_SPACE, type SandBed, TERRAIN, type Forest } from '../engine/world/index.ts';
 import type { CompanyShown } from './company.ts';
@@ -36,7 +37,7 @@ export interface SandShown {
 
 export type Being = Pick<Simulation, 'walker' | 'headTurn' | 'chestSwell'>;
 export type SkyShown = ShipsShown & Pick<FrameView, 'medusas' | 'nightwings'>;
-export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeRage' | 'sweep' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'traces' | 'loosePages' | 'laidThings' | 'riding'> & { readonly ownBoard: Float32Array | undefined };
+export type Mood = Pick<FrameView, 'prism' | 'telescope' | 'flyingLens' | 'treeRage' | 'sweep' | 'whiteness' | 'caves' | 'roots' | 'newts' | 'bats' | 'book' | 'caveMedusas' | 'drops' | 'revealing' | 'ownBodyInk' | 'ownColour' | 'traces' | 'loosePages' | 'laidThings' | 'riding'> & { readonly ownBoard: Float32Array | undefined };
 
 export function buildFrameView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bones'>, wendigo: Wendigo, giants: ShownGiants, little: ShownLittleGiant, shot: Shot, sand: SandShown, ripples: Float32Array, gateways: Gateways, dug: DugView, sanctuaries: readonly SanctuaryShown[], mood: Mood, sky: SkyShown, adventure: AdventureShown, trees: ReturnType<Forest['plots']>, afloat: { readonly rows: Float32Array; readonly thrusts: FrameView['thrusts']; readonly casting: FrameView['casting'] }, timber: FrameView['timber'], glider: Float32Array, heldBook: Float32Array, company: CompanyShown): FrameView {
   const { camera, body, aspect } = shot;
@@ -67,7 +68,7 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
     detail,
     casting: [shadowCasters(body), ...rodsCasting([...simulation.gliding.rods(), ...simulation.book.rods(), ...simulation.boarding.rods()]), ...little.casting(), ...animals, ...monster.map((body) => body.capsules).filter((body) => body.length > 0), ...giants.casting(eyesThrough(camera.eye, pair))],
     wendigo: form === 'wendigo' ? copies : [],
-    humans: form === 'wendigo' ? [] : copies.map((copy) => ({ ...copy, body: form })),
+    humans: form === 'wendigo' ? [] : copies.map((copy) => ({ ...copy, body: form, colour: NO_COLOUR })),
     giants: [...giants.shown(stepped, blend), ...little.shown(pair, stepped, blend)],
     shedding: giants.shedding((1 - blend) * span),
     blots,

@@ -959,6 +959,7 @@ import {
   WEB_LINK,
 } from '../engine/net/index.ts';
 import { OTHERS } from '../app/company.ts';
+import { INK_DRIES } from '../app/worn-body.ts';
 import { SHARED_WAYS } from '../app/shared-ways.ts';
 import { STOPWATCH } from '../engine/gpu/stopwatch.ts';
 import { TEMPORAL } from '../engine/gpu/temporal.ts';
@@ -1406,6 +1407,7 @@ import {
   HALLS,
   HARMONIES,
   HARMONY_RULES,
+  HIDDEN_BODY,
   HOME,
   HULL_DUST,
   HULL_WAVES,
@@ -1520,6 +1522,7 @@ import { UNDERWATER } from '../engine/gpu/shaders/underwater.wgsl.ts';
 import { SHIP_LOOK } from '../engine/gpu/shaders/ship.wgsl.ts';
 import { WHALE_FLUID } from '../engine/gpu/shaders/whale-fluid.wgsl.ts';
 import { WENDIGO_LOOK } from '../engine/gpu/shaders/wendigo.wgsl.ts';
+import { PERSON_LOOK } from '../engine/gpu/shaders/person-light.wgsl.ts';
 import { HUMAN_LOOK } from '../engine/gpu/shaders/human.wgsl.ts';
 import { COAT_LOOK } from '../engine/gpu/shaders/coat.wgsl.ts';
 import {
@@ -1894,6 +1897,7 @@ export const SETTINGS = {
     HALO_MASK,
     HARMONIES,
     HARMONY_RULES,
+    HIDDEN_BODY,
     HOME,
     IMPRESSION,
     IMPRESSION_REACH,
@@ -3218,6 +3222,7 @@ export const SETTINGS = {
     PACKED,
     PASSING_SHADE,
     PELT_CELL,
+    PERSON_LOOK,
     PILE_GRAMMAR,
     PIT,
     PIT_SHEET,
@@ -3325,6 +3330,7 @@ export const SETTINGS = {
     BELONGINGS_WIRE,
     DELTA_LINE,
     FAR_PERSON,
+    INK_DRIES,
     OPEN_WORLD,
     OTHERS,
     PAST_PLACES,

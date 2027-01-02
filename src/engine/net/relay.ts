@@ -4,6 +4,7 @@ import { createDeltaLine, type DeltaLine, sameRow } from './delta-line.ts';
 import type { Link } from './link.ts';
 import { NO_BELONGINGS, wornColour } from './belongings-wire.ts';
 import { behindIn, belongingsSlotOf, browserKnowsBelongings, browserKnowsThings, lengthOf, looksAtIn, NOTE_SLOT, OWN_BELONGINGS_SLOT, OWN_SLOT, OWN_THINGS_SLOT, relayNote, SEATS_MOST } from './notes.ts';
+import { NO_COLOUR } from './person-colour.ts';
 import { farPlaceIn, forwardIn, isAfootIn, isPerson, isPilotIn, placeIn, frameIn, secondsIn } from './person-wire.ts';
 import { NO_PUSH, pushApart } from './standing-apart.ts';
 import { createThingsLedger, type SharedThing, type ThingsLedger, thingsIn, thingsRow } from './things-wire.ts';
@@ -121,7 +122,7 @@ export function createRelay(now: () => number): Relay {
     if (isStalled || !who.link.isClear()) return;
     const news = newsFor(seat, who);
     const besidesPeople = new Map([...belongingsFor(seat, who, news.keys()), ...thingsFor(seat, who)]);
-    const note = relayNote({ here: [...seated.keys()], seat, shift: who.shift });
+    const note = relayNote({ here: [...seated.keys()], seat, shift: who.shift, colour: who.colour });
     if (news.size + besidesPeople.size === 0 && !who.isOwedAnswer && sameRow(note, who.line.confirmed(NOTE_SLOT))) return;
     news.forEach((row, other) => who.passed.set(other, { row, at: now() }));
     who.toldAt = now();
@@ -131,7 +132,7 @@ export function createRelay(now: () => number): Relay {
 
   return {
     hasRoom: () => freeSeat() !== undefined,
-    enter: (link, colour = 0) => {
+    enter: (link, colour = NO_COLOUR) => {
       const seat = freeSeat();
       if (seat === undefined) return undefined;
       const who: Seated = { link, line: createDeltaLine(lengthOf), trail: createTrail(), passed: new Map(), ledger: createThingsLedger(), colour, heardAt: now(), toldAt: -Infinity, allowed: RELAY.wordsAtOnce, isOwedAnswer: false, row: undefined, shift: NO_PUSH, belongings: wornColour(NO_BELONGINGS, colour), knowsBelongings: false, knowsThings: false, looksAt: undefined };

@@ -53,6 +53,7 @@
     "verify:work": "node scripts/frame-work.mjs",
     "card:limits": "node scripts/card-limits.mjs",
     "card:stages": "node --experimental-strip-types --no-warnings scripts/card-stages.mjs",
+    "shaders:sound": "node --test tests/shader-names.test.ts",
     "settings:listed": "node --test tests/settings.test.ts",
     "objects:kept": "node scripts/objects-kept.mjs",
     "objects:listed": "node scripts/list-objects.mjs",

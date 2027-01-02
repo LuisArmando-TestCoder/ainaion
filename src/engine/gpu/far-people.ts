@@ -50,7 +50,7 @@ export function createFarPeople(device: GPUDevice, { module, fragment, layouts, 
       const { steps, motions, vertices, indices } = laid;
       const sees = seenBy(view);
       pass.setPipeline(pipeline.now);
-      pass.setBindGroup(2, motions.group);
+      pass.setBindGroup(3, motions.group);
       pass.setVertexBuffer(0, vertices);
       pass.setIndexBuffer(indices, 'uint32');
       people.forEach(({ body, at }, index) => {

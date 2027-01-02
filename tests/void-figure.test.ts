@@ -1,19 +1,32 @@
 import { firstPlan } from '../src/engine/world/planets/first-planet.ts';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { figureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
+import { SALT_GROUND } from '../src/engine/gpu/shaders/salt-ground.wgsl.ts';
+import { figureWgsl, hiddenFigureWgsl } from '../src/engine/gpu/shaders/figure.wgsl.ts';
 import { beingOnScreen } from '../src/engine/gpu/halo-pass.ts';
 import { SHADERS } from '../verify/shader-sources.ts';
 import { WHITE_SIDE } from '../src/engine/gpu/shaders/white-side.wgsl.ts';
 import { lensOf } from '../src/app/portal-views.ts';
-import { haloBearings, haloStrength, pixelsAt, VOID_FIGURE } from '../src/engine/world/void-figure.ts';
+import { haloBearings, haloStrength, HIDDEN_BODY, hidingPatch, pixelsAt, VOID_FIGURE } from '../src/engine/world/void-figure.ts';
 
-test('the being is drawn as pure black with its mark and never asks for light', () => {
+test('the being is lit where the eye has a free way to it, and is black ink only on the paper of the white room', () => {
   const shader = figureWgsl(firstPlan(7), 4);
-  assert.match(shader, /return FigureOut\(vec4f\(0\.0, 0\.0, 0\.0, VOID_MARK\), /);
-  assert.doesNotMatch(shader, /litSurface|frame\.sun|albedo/);
-  assert.ok(VOID_FIGURE.mark < VOID_FIGURE.markBelow && VOID_FIGURE.markBelow < 1);
+  assert.match(shader, /personLit\(in\.world, normalize\(in\.normal\), inOwnColour\(in\.albedo, frame\.ownBody\.z\)/);
+  assert.match(shader, /select\(BODY_MARK, VOID_MARK, ink > 0\.5\)/);
+  const [from, to] = VOID_FIGURE.bodyMarks;
+  assert.ok(VOID_FIGURE.mark < VOID_FIGURE.markBelow && VOID_FIGURE.markBelow < from && from < VOID_FIGURE.bodyMark && VOID_FIGURE.bodyMark < to);
 });
+
+test('the black shape is drawn only over what hides the being', () => {
+  const shader = hiddenFigureWgsl(firstPlan(7), 4);
+  assert.match(shader, /!isCoveredAt\(in\.clip\.xy, in\.clip\.z\)/);
+  assert.match(readFileSync(new URL('../src/engine/gpu/figure-pass.ts', import.meta.url), 'utf8'), /depthWriteEnabled: false, depthCompare: 'less'/);
+  assert.equal(hidingPatch().length, HIDDEN_BODY.rings.length * HIDDEN_BODY.bearings);
+  assert.ok(HIDDEN_BODY.covers > 0.5 && HIDDEN_BODY.metresBefore > 0.5, 'a staff on the back or a blade of grass would bring the shape out');
+});
+
+test('no mark of the body is taken for the relief of the salt', () => assert.ok(VOID_FIGURE.bodyMarks[1] < 1 - SALT_GROUND.mark - 0.01));
 
 test('the halo looks for the silhouette evenly in every direction, so no angle loses its rim', () => {
   const bearings = haloBearings();

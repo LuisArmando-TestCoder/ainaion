@@ -228,7 +228,6 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const beyondWings = part('grass blades', () => createSunwingPass(device, onVoluna, ways.beyondRoots));
   const beyondFireflies = part('fireflies', () => createFireflyPass(device, onVoluna, ways.beyondRoots));
   yield;
-  const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure));
   const halo = part('figure', () => createHaloPass(device, world.frame));
   const giantAloft = planet.recipe.sky && createGiantWeather(device, planet.recipe.sky);
   yield;
@@ -307,8 +306,9 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
   const rockPainter = part('rocks', () => createRockPainter(device, world, planet, rocks.all, rockShelf, layers));
   yield;
   const wendigo = part('wendigo', () => createWendigoPass(device, world, planet, inhabitants.wendigo));
-  const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure));
+  const human = part('human', () => createHumanPass(device, world, planet, inhabitants.figure, temples.air));
   yield;
+  const figure = part('figure', () => createFigurePass(device, world, planet, inhabitants.figure, temples.air));
   const giants = part('giants', () => createGiantPass(device, world, planet, inhabitants.giant, temples.air, noise.grit));
   const giantWater = part('giants', () => createGiantWaterPass(device, world, planet));
   yield;
@@ -411,7 +411,7 @@ export function* createRendererPatiently(device: GPUDevice, format: GPUTextureFo
     put('auroraHigh', [...aurora.high, 0]);
     put('auroraStorm', [aurora.storm.flux, aurora.storm.energy, aurora.storm.pulsing, aurora.storm.red]);
     put('walker', [...view.walker, 0]);
-    put('ownBody', [view.ownBodyShown, 0, 0, 0]);
+    put('ownBody', [view.ownBodyShown, view.white ? 1 : view.ownBodyInk, view.ownColour, 0]);
     const { thick, top, rolls, soft } = bankOf(mistOn(view.seconds / DAY_SECONDS, planet.seed));
     put('woodMist', [thick, top, rolls, soft]);
     put('ball', view.figure?.ball ?? NO_BALL);

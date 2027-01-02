@@ -2,7 +2,7 @@
 import { ELEMENTS, pieceOf } from './one-element.js';
 
 const OPEN_SKY = /\b(litSurface|drySurface|surfaceLight)\s*\(/;
-const AWAITED = new Set(['creature', 'human', 'wendigo']);
+const AWAITED = new Set(['creature', 'wendigo']);
 
 export const litWhereItStands = {
   meta: {

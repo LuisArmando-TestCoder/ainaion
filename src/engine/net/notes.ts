@@ -1,6 +1,7 @@
-/** @central What the two ends of the line of company say besides people. The relay says who is here, which seat is one's own and how far the last word was put aside by the rule that keeps people apart. The browser says how late it shows the others. A note goes with every packet, so none of it can be missed. Each side also says what it knows besides people, what a person has with them (belongings-wire.ts) and moved things, and rows about those go only to a side that said so: a page or a relay from before they were shared is never told of them and works on as it did. Things use the slot that nobody else can fill: nobody is told of themselves, so to each listener their own seat is free. The browser also says where the portal that it looks through comes out, so that it hears at once of whoever moves there. */
+/** @central What the two ends of the line of company say besides people. The relay says who is here, which seat and which colour are one's own, and how far the last word was put aside by the rule that keeps people apart. The browser says how late it shows the others. A note goes with every packet, so none of it can be missed. Each side also says what it knows besides people, what a person has with them (belongings-wire.ts) and moved things, and rows about those go only to a side that said so: a page or a relay from before they were shared is never told of them and works on as it did. Things use the slot that nobody else can fill: nobody is told of themselves, so to each listener their own seat is free. The browser also says where the portal that it looks through comes out, so that it hears at once of whoever moves there. */
 import { scale, type Vec3 } from '../math/vec3.ts';
 import type { LengthOf } from './delta-line.ts';
+import { isColour, NO_COLOUR } from './person-colour.ts';
 import { PERSON_FIELDS } from './person-wire.ts';
 import { BELONGINGS_FIELDS } from './belongings-wire.ts';
 
@@ -12,6 +13,8 @@ const NOWHERE: Vec3 = [0, 0, 0];
 const PER_UNIT = 1000;
 const KNOWS = { things: 2, belongings: 4 } as const;
 const KNOWS_ALL = KNOWS.things | KNOWS.belongings;
+const COLOUR_FROM = 8;
+const COLOUR_BITS = 0xff;
 const knows = (told: number | undefined, what: keyof typeof KNOWS): boolean => ((told ?? 0) & KNOWS[what]) !== 0;
 const FIRST_BELONGINGS_SLOT = SEATS_MOST;
 
@@ -29,14 +32,21 @@ export interface RelayNote {
   readonly here: readonly number[];
   readonly seat: number;
   readonly shift: Vec3;
+  readonly colour: number;
 }
 
-export const relayNote = ({ here, seat, shift }: RelayNote): Int32Array => Int32Array.from([...shift.map((metres) => Math.round(metres * PER_UNIT)), seat, here.reduce((bits, one) => bits | (1 << one), 0), KNOWS_ALL]);
+export const relayNote = ({ here, seat, shift, colour }: RelayNote): Int32Array => Int32Array.from([...shift.map((metres) => Math.round(metres * PER_UNIT)), seat, here.reduce((bits, one) => bits | (1 << one), 0), KNOWS_ALL | (colour << COLOUR_FROM)]);
+
+const ownColourIn = (told: number): number => {
+  const colour = (told >> COLOUR_FROM) & COLOUR_BITS;
+  return isColour(colour) ? colour : NO_COLOUR;
+};
 
 export const readRelayNote = (row: Int32Array): RelayNote => ({
   here: Array.from({ length: SEATS_MOST }, (_, seat) => seat).filter((seat) => (row[4]! & (1 << seat)) !== 0),
   seat: row[3]!,
   shift: scale([row[0]!, row[1]!, row[2]!], 1 / PER_UNIT),
+  colour: ownColourIn(row[5]!),
 });
 
 export const relayKnowsBelongings = (row: Int32Array): boolean => knows(row[5], 'belongings');

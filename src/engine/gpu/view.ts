@@ -83,6 +83,8 @@ export interface FrameView {
   readonly centre: Vec3;
   readonly figure: FigureShot | undefined;
   readonly ownBodyShown: number;
+  readonly ownBodyInk: number;
+  readonly ownColour: number;
   readonly portals: readonly Portal[];
   readonly window: PortalWindow | undefined;
   readonly dug: DugView;
@@ -148,6 +150,7 @@ export interface WendigoCopy {
 
 export interface HumanCopy extends WendigoCopy {
   readonly body: BodyName;
+  readonly colour: number;
 }
 
 export interface FarPerson extends Omit<HumanCopy, 'bones'> {

@@ -7,6 +7,7 @@ export * from './gates.ts';
 export * from './gathering.ts';
 export * from './link.ts';
 export * from './notes.ts';
+export * from './person-colour.ts';
 export * from './person-wire.ts';
 export * from './playback.ts';
 export * from './reconciling.ts';

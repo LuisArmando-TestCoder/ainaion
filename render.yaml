@@ -23,3 +23,5 @@ services:
         value: 0.0.0.0
       - key: SITE
         value: https://ainaion.netlify.app
+      - key: COLOUR_SECRET
+        generateValue: true

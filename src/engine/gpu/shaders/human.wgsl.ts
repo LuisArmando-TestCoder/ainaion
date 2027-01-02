@@ -1,26 +1,28 @@
-/** @central A human being in the colours of its own skin and clothes, lit as everything else is. One run of bones per copy lets it stand on both sides of a portal and lets others stand beside it, and brea clings to it while it rises. People far away have no bones: `farVertex` reads their steps from the sheet of the players, and they are lit by the same `humanFragment`. A copy with bones has only its first two lines in its row. */
+/** @central A human being in the colours of its own skin and clothes, or in the colour by which others know it, lit by person-light.wgsl.ts. One run of bones per copy lets it stand on both sides of a portal and lets others stand beside it, and brea clings to it while it rises. People far away have no bones: `farVertex` reads their steps from the sheet of the players, and they are lit by the same `humanFragment`. A copy with bones has only its first two lines in its row. */
 import { bakedMotionWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { coatWgsl } from './coat.wgsl.ts';
 import { commonWgsl, WORLD_BINDINGS_WGSL } from './common.wgsl.ts';
 import { figureSkinWgsl } from './figure-skin.wgsl.ts';
-import { LIT_SURFACE_WGSL } from './lit-surface.wgsl.ts';
+import { PERSON_LIGHT_WGSL } from './person-light.wgsl.ts';
+import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { terrainFieldWgsl } from './terrain-field.wgsl.ts';
 
 export const HUMAN_COPIES = 14;
 export const HUMAN_ROWS = HUMAN_COPIES + 16;
-export const HUMAN_LOOK = { tallest: 1.9, lift: 1 } as const;
+export const HUMAN_LOOK = { tallest: 1.9 } as const;
 
 export function humanWgsl(plan: PlanetPlan, boneCount: number): string {
   return `
 ${commonWgsl(plan)}
 ${WORLD_BINDINGS_WGSL}
 ${terrainFieldWgsl(plan)}
-${LIT_SURFACE_WGSL}
+${PERSON_LIGHT_WGSL}
 ${figureSkinWgsl(boneCount, HUMAN_COPIES)}
+${INTERLEAVED_WGSL}
 ${coatWgsl(HUMAN_LOOK.tallest)}
 
-${bakedMotionWgsl(2)}
+${bakedMotionWgsl(3)}
 struct Copy {
   clip: vec4f,
   look: vec4f,
@@ -44,9 +46,6 @@ struct HumanOut {
   @location(4) @interpolate(flat) which: u32,
 }
 
-fn albedoOf(color: vec4f) -> vec3f {
-  return pow(max(color.rgb, vec3f(0.0)), vec3f(2.2)) * ${HUMAN_LOOK.lift.toFixed(3)};
-}
 
 @vertex
 fn humanVertex(in: VertexIn, @builtin(instance_index) which: u32) -> HumanOut {
@@ -71,7 +70,7 @@ fn humanFragment(in: HumanOut) -> @location(0) vec4f {
     discard;
     return vec4f(0.0, 0.0, 0.0, 1.0);
   }
-  return vec4f(litSurface(in.world, normalize(in.normal), in.color, 1.0) * (1.0 - coatOver(in.rest, copy.look.x)), 1.0);
+  return vec4f(personLit(in.world, normalize(in.normal), inOwnColour(in.color, copy.look.w), interleaved(in.clip.xy, 0.0)) * (1.0 - coatOver(in.rest, copy.look.x)), 1.0);
 }
 `;
 }
