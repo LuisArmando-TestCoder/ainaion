@@ -16,7 +16,7 @@ interface Thread {
   onmessage: ((event: MessageEvent) => void) | null;
 }
 
-const HELPER = 'a helper for the roots';
+const HELPER = 'roots-helper';
 const HELPERS = { most: 4, besidePlay: 2, ofCores: 0.5 } as const;
 const thread = globalThis as unknown as Thread;
 

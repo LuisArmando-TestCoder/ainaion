@@ -246,6 +246,7 @@ cerium
 certe
 certificato
 cesium
+cessa
 cessar
 cessate
 chalet
@@ -458,6 +459,7 @@ dolina
 doong
 dormite
 dormiva
+dorso
 dubnium
 duce
 dunque
@@ -536,6 +538,7 @@ facite
 faller
 fame
 familias
+fatigate
 favorite
 felice
 femina
@@ -553,6 +556,7 @@ finde
 finder
 fini
 finition
+firme
 fixa
 fixate
 flecha
@@ -747,6 +751,7 @@ krypton
 la
 laboratorio
 lampas
+lampyrides
 lanceate
 langue
 lanthano
@@ -967,6 +972,7 @@ novitate
 novo
 nubes
 nucleo
+nude
 nulle
 nunc
 nunquam
@@ -1160,6 +1166,7 @@ presso
 preste
 prime
 primo
+prisa
 pro
 problema
 problemas
@@ -1235,7 +1242,9 @@ reguardarea
 reguardo
 regulas
 reimplacia
+relaxa
 religion
+rema
 remane
 remaneva
 remanite
@@ -1315,6 +1324,7 @@ sartor
 satellites
 satis
 scala
+scalar
 scalas
 scandium
 scanners
@@ -1385,6 +1395,7 @@ specie
 spectator
 speculo
 sperantia
+spisse
 stabile
 stanno
 statos
@@ -1427,6 +1438,7 @@ templo
 templos
 tempore
 tenace
+tende
 tene
 tener
 teneressa
