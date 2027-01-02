@@ -366,6 +366,8 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       if (!hotel.showsRift()) return triangles;
       triangles += chord.draw(pass, space.worldOf(eye));
       if (eye[1] - SALAR.level > SEEN_UNTIL) return triangles;
+      grown.forEach((layer) => layer.draw(pass, view.camera, view.centre));
+      pass.setBindGroup(0, own);
       pass.setPipeline(stone.now);
       pass.setVertexBuffer(0, shown.vertices);
       pass.setIndexBuffer(shown.indices, 'uint32');
@@ -399,7 +401,6 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       triangles += boats.draw(pass, view);
       pass.setBindGroup(0, own);
       if (dwellers && isInRift) triangles += dwellers.windows.draw(pass, eye, planes);
-      grown.forEach((layer) => layer.draw(pass, view.camera, view.centre));
       pass.setBindGroup(0, own);
       pass.setBindGroup(1, shown.sods);
       const plots = shown.meadow.plots().map((plot) => ({ ...plot, metres: metresTo(plot) })).filter(({ centre, radius, metres }) => metres < FLOWERS_GONE && sphereTouches(planes, space.worldOf(centre), radius + ROOT_FLOWERS.standsUnder));

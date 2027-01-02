@@ -15,7 +15,7 @@ import { CAVE_BERTHS, metresToBerth } from '../../world/roots/cave-berths.ts';
 import { ROOT_CLUE } from '../../world/clues/clue-walls.ts';
 import { type Growth, type Sod, sodsOver, type Triangle } from '../strewn/sods.ts';
 
-export const ROOT_LAWN = { levelFrom: 0.42, thickFrom: 0.56, keepsFromStones: 0.25, trodden: { within: 7, shortest: 0.18, reach: [1.4, 0.6, 1] } } as const;
+export const ROOT_LAWN = { levelFrom: 0.42, thickFrom: 0.56, shortAtRim: 0.5, sparseAtRim: 0.85, keepsFromStones: 0.25, trodden: { within: 7, shortest: 0.18, reach: [1.4, 0.6, 1] } } as const;
 
 export interface LawnGround {
   readonly corners: Float32Array;
@@ -79,19 +79,21 @@ export function tussockAt(x: number, z: number): Tussock {
   return { share: bunch * smoothstep(0, from * 2, inland), taller: taller + (1 - taller) * lets };
 }
 
+const risenFrom = (least: number, share: number): number => least + (1 - least) * share;
+
 function heightByTheDoor(pass: Spot, spot: Spot): number {
   const { within, shortest, reach } = ROOT_LAWN.trodden;
   const metres = Math.hypot(...spot.map((value, axis) => (value - pass[axis]!) * reach[axis]!));
-  return shortest + (1 - shortest) * smoothstep(0, within, metres);
+  return risenFrom(shortest, smoothstep(0, within, metres));
 }
 
 function growthOn(lawn: Lawn, at: number, spot: Spot, shares: Vec3): Growth | undefined {
   if (isBareAt(lawn, spot)) return undefined;
   const { share, taller } = isOnTop(spot) ? tussockAt(spot[0], spot[2]) : { share: 1, taller: 1 };
-  const level = blended(lawn, at, lawn.levelAt, shares);
+  const inward = smoothstep(ROOT_LAWN.levelFrom, ROOT_LAWN.thickFrom, blended(lawn, at, lawn.levelAt, shares));
   return {
-    tall: taller * heightByTheDoor(lawn.pass, spot),
-    grows: share * grownShare(spot[0], spot[2]) * (0.5 + 0.5 * smoothstep(ROOT_LAWN.levelFrom, ROOT_LAWN.thickFrom, level)),
+    tall: taller * heightByTheDoor(lawn.pass, spot) * risenFrom(ROOT_LAWN.shortAtRim, inward),
+    grows: share * grownShare(spot[0], spot[2]) * risenFrom(ROOT_LAWN.sparseAtRim, inward),
     light: blended(lawn, at, lawn.openAt, shares),
   };
 }

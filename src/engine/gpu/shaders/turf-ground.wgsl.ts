@@ -11,6 +11,7 @@ import { standaloneWgsl } from './standalone.wgsl.ts';
 import { f } from './wgsl-values.ts';
 
 export const TURF_SHADE = { near: 0.6, far: 0.8 } as const;
+export const STONE_TURF = { swardSooner: 2 } as const;
 
 export const turfWornWgsl = (meadow: Pick<MeadowPaint, 'smooths'>): string => `
 struct TurfWorn {
@@ -18,13 +19,13 @@ struct TurfWorn {
   gusts: f32,
 }
 
-fn turfWorn(p: vec3f, up: vec3f, blows: vec3f, metresPerPixel: f32, sward: f32) -> TurfWorn {
+fn turfWorn(p: vec3f, tuftsAlong: vec3f, up: vec3f, blows: vec3f, metresPerPixel: f32, sward: f32) -> TurfWorn {
   let flat = up * PLANET_RADIUS;
   let smoothed = ${smoothedWgsl(meadow, 'p')};
   var tufts = 0.0;
   var gusts = 0.0;
   if (sward > 0.0) {
-    tufts = tuftsAt(flat, metresPerPixel) * sward * mix(1.0, ${f(meadow.smooths?.tuftsLeft ?? 1)}, smoothed);
+    tufts = tuftsAt(tuftsAlong, metresPerPixel) * sward * mix(1.0, ${f(meadow.smooths?.tuftsLeft ?? 1)}, smoothed);
     gusts = gustsOver(p, metresPerPixel);
   }
   var silkShade = 0.0;
@@ -61,9 +62,9 @@ ${turfWornWgsl(meadow)}
 ${growthLightWgsl(meadow.grows)}
 fn turfGround(p: vec3f, viewDistance: f32, metresPerPixel: f32) -> vec3f {
   let up = normalize(p);
-  let sward = swardShown(viewDistance);
+  let sward = swardShown(viewDistance * ${f(STONE_TURF.swardSooner)});
   let clumps = growthOn(p, growthShown(metresPerPixel), ${smoothedWgsl(meadow, 'p')});
   let lit = mix(1.0, growthLight(clumps, up, frame.sun.xyz), sward * clumps.afar);
-  return meadowGrown(p, Biome(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0), clumps) * lit * turfWorn(p, up, COMBED, metresPerPixel, sward).tint * turfShade(sward);
+  return meadowGrown(p, Biome(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0), clumps) * lit * turfWorn(p, p, up, COMBED, metresPerPixel, sward).tint * turfShade(sward);
 }
 `);

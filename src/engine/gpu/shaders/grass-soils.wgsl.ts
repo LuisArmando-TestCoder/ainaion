@@ -49,6 +49,7 @@ struct GrassParams {
 
 const strayedWgsl = ({ strays = 1 }: GrassLayer, chance: string): string => (strays === 1 ? chance : `0.5 + (${chance} - 0.5) * ${f(strays)}`);
 
+export const CHESSBOARD_STRAYS = 1.7;
 const inCellWgsl = (layer: GrassLayer): string => `  let site = sownCell(id.x);
   if (!site.isSown || isSownBefore(site.at, id.x)) {
     return;
@@ -150,6 +151,7 @@ fn skyOnBlade(root: vec3f, ground: vec3f) -> vec3f {
 export const sodsIn = (weather: Weather): Soil => ({
   sowing: (_, { layer }) => {
     const side = sodSide(layer);
+    const scattered = side === 1 ? { ...layer, strays: CHESSBOARD_STRAYS } : layer;
     return {
       rounds: 2 * side * side,
       params: SOWN_RUNS.wgsl,
@@ -165,7 +167,7 @@ export const sodsIn = (weather: Weather): Soil => ({
     return;
   }
   let square = vec2f(f32(nth % ${side}u), f32((nth / ${side}u) % ${side}u));
-  let foot = footOn(sod, lean, (square + vec2f(${strayedWgsl(layer, 'unitOf(h)')}, ${strayedWgsl(layer, 'unitOf(h >> 16u)')})) / ${f(side)} - 0.5);
+  let foot = footOn(sod, lean, (square + vec2f(${strayedWgsl(scattered, 'unitOf(h)')}, ${strayedWgsl(scattered, 'unitOf(h >> 16u)')})) / ${f(side)} - 0.5);
   let direction = normalize(foot);`,
       root: 'foot',
       under: '',

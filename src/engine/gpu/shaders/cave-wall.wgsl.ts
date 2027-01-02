@@ -29,7 +29,9 @@ export const CAVE_ROCK_LOOK = {
 } as const;
 
 export const CAVE_PATCHES = { cell: 5.6, share: 0.6, reach: [1, 1.7], tall: 0.62, power: [1.3, 2.4], lights: 3.6, wraps: 0.45, soonest: 1.5, deepest: 10 } as const;
-export const CAVE_LAWN = { moss: [0.024, 0.08, 0.042], glow: [0.42, 1.25, 0.82], dim: 0.02, lit: 3.4 } as const;
+export const CAVE_LAWN = { moss: [0.024, 0.08, 0.042], glow: [0.42, 1.25, 0.82], dim: 0.02, lit: 3.4, shines: 1.6, under: 0.62 } as const;
+
+export const glowOnGrass = (moss: string): string => `${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit)} * min(${moss}, 1.0))`;
 
 const L = CAVE_ROCK_LOOK;
 const P = CAVE_PATCHES;
@@ -129,14 +131,18 @@ fn wallLit(ground: CaveGround, p: vec3f, smoothed: vec3f, view: vec3f, depth: f3
   return Wall(mix(color, hot * ${f(L.mossGain)} * lush * furred * breath * (0.22 + 0.98 * core * core) * (1.0 - 0.45 * isOwn), moss), stone, baked, moss);
 }
 
+fn lightUnderBlades(baked: vec3f, day: vec3f) -> vec3f {
+  return (${glowOnGrass('baked.g')} + day) * ${f(CAVE_LAWN.shines * CAVE_LAWN.under)};
+}
+
 fn withMeadow(color: vec3f, ground: CaveGround, wall: Wall, depth: f32, day: vec3f, open: f32, grass: f32, lawn: vec3f) -> vec3f {
   let sown = 1.0 - smoothstep(${f(CAVE_MEADOW.thinsFrom)}, ${f(CAVE_MEADOW.goneAt)}, depth + (ground.tone - 0.7) * 0.35);
   let climbs = smoothstep(${f(L.meadow.from)}, ${f(L.meadow.to)}, ground.n.y + (ground.tone - 0.7) * 1.6 + (ground.cushion - 0.5) * 0.3);
   let green = mix(${vec3([...CAVE_LAWN.moss])}, ${vec3([...PLATEAU_LAWN.ground])}, ground.cushion) * (0.45 + 0.9 * ground.cushion);
-  let turf = mix(mix(ground.paint, green, ${f(L.meadow.bare)} + ${f(1 - L.meadow.bare)} * ground.moss), lawn, grass) * (1.0 - ${f(L.hollowed)} * ground.hollow);
+  let turf = mix(mix(ground.paint, green, ${f(L.meadow.bare)} + ${f(1 - L.meadow.bare)} * ground.moss), lawn, grass) * (1.0 - ${f(L.hollowed)} * ground.hollow * (1.0 - grass));
   let brightest = max(max(wall.baked.r, wall.baked.g), wall.baked.b);
   let light = day * ${f(L.meadow.day)} + ${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit * 0.5)} * brightest) * (0.4 + 0.6 * open);
-  return mix(color, turf * light, sown * max(climbs, grass) * (1.0 - wall.moss) * ${f(L.meadow.share)});
+  return mix(color, turf * mix(light, lightUnderBlades(wall.baked, day), grass), sown * max(climbs * (1.0 - wall.moss) * ${f(L.meadow.share)}, grass));
 }
 `;
 

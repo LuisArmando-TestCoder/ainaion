@@ -609,3 +609,11 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 - **Wood painted on a face did not agree with the next face.** Count wood from the heart of its tree in all three directions (`cutFrom` in `src/engine/mappings/textures/sawn.wgsl.ts`), and circles at the end, flames on top and lines at the side come from one list. No check yet.
 - **The cracks of a material came out as scattered blots.** The low places of the lumps are islands, so a narrow `wide` in `cracks` cuts spots and no lines. A long thin line that wanders, as a vein of marble, a fold in leather or the crackle of a glaze, is a `furrows` band with a `crisp` above 12 and a `bends` above 1. No check yet: draw a swatch at four distances.
 - **A swatch of carpet looked like red rock.** Lumps are for what lies in a heap. What was made on a loom has rows: two `strands` bands, the second with `branches` of a quarter turn. No check yet.
+
+## Grass on steep ground
+
+- **Grass on the cave walls looked like a net of dashes on black earth.** The ground between the tufts had a light of its own, several times darker than the light on the blades, so every gap was a hole. Ground under a lawn takes its light from the same function as the blades (`glowOnGrass` in `cave-wall.wgsl.ts`). Check: `the ground between the blades glows by the same words as the blades` in `tests/grass-on-walls.test.ts`.
+- **The tufts stood in rows.** Only every other sod bears one, and they strayed too little to hide it. On a flat meadow the rows hide behind each other, on a wall you look straight at them. Judge a scatter from straight above. Check: `tufts sown on every other sod stray over the gap between two of them`.
+- **The lawn ended in a hard rim.** It lost half its tufts toward the edge but kept their height. Let grass grow shorter toward its rim instead of thinner. Check: `a lawn grows shorter toward its rim, and hardly thinner`.
+- **The pattern of the turf ran down the walls in long streaks.** It was read from the direction out of the planet, which hardly changes along a steep wall. On carved ground read it from the place itself. No check yet.
+- **The stone under the grass was painted and then hidden.** Draw what hides before what is costly. Check: `the grass is drawn before the stone it hides`.

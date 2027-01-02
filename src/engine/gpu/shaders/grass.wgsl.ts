@@ -99,6 +99,7 @@ export const MEADOW_GRASS_LOOK = {
   waveShine: 0.22,
   heavyInClearings: 1.6,
   ownLean: 0.4,
+  hangsOut: 0.4,
   ownTurnFromAbove: [0.55, 0.9],
   crownFromAbove: 0.5,
   combs: [0.75, 1.15],
@@ -450,9 +451,9 @@ fn tuftRise(card: vec3f) -> f32 {
   let tuft = floor(lane);
   let chance = fract(sin(tuft * 12.9898 + card.z * 78.233) * 43758.5453);
   let centre = (tuft + 0.5) / TUFTS - 0.5;
-  let tall = (0.55 + 0.35 * chance) * (1.0 - 1.8 * centre * centre);
+  let tall = (0.46 + 0.5 * chance) * (1.0 - 1.8 * centre * centre);
   let rise = card.y / tall;
-  let splay = (fract(chance * 7.31) - 0.5) * 0.6 * rise;
+  let splay = (fract(chance * 7.31) - 0.5) * 0.95 * rise;
   let across = fract(lane) - 0.5 - splay;
   if (rise > 1.0 || abs(across) > 0.46 * (1.0 - rise * rise)) {
     return -1.0;
@@ -508,7 +509,7 @@ fn bladeVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let wave = windWave(root, frame.camera.w);
   let bow = fract(blade.ground.w * 13.7);
   let lean = cross(up, facing) * mix(${f(M.leans[0])}, ${f(M.leans[1])}, bow * bow);
-  let blown = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + lean * ${f(M.ownLean)}`} + blade.comb.xyz;
+  let blown = leanInWind(flow, frame.camera.w, blade.ground.w, wave)${clumped ? '' : ' + partFrom(frame.walker.xyz, root, up)'}${clumped ? '' : ` + lean * ${f(M.ownLean)}`} + blade.comb.xyz + tangentPart(blade.ground.xyz, up) * ${f(M.hangsOut)};
   let bend = leanSeen(blown, toEye, up, wave, fract(blade.ground.w * 5.1));
   let width = BLADE_WIDTH${clumped ? swollenWgsl(layer) : ` * ${layer.thinning ? `mix(1.0, ${f(layer.thinning.widens)}, thinned(fromBed))` : '1.0'} * mix(${f(TURF.widest)}, ${f(TURF.wide)}, frame.tree.w)${layer.slims ? ` * mix(${f(layer.slims.to)}, 1.0, smoothstep(${f(layer.slims.within)}, ${f(layer.slims.by)}, distance(root, frame.camera.xyz)))` : ''}`};
   let heap = heapUnder(blade.comb.xyz) * min(height / max(blade.root.w, 1e-3), 1.0);

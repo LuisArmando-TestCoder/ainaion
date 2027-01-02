@@ -468,10 +468,10 @@ fn carvedWall(lying: Spot, smoothed: vec3f, pixel: f32, open: f32, knows: SkinKn
   let beyondMouth = mix(daylight, deepLit(local, ground.n, open, knows.seen), deepShare(local));
   let day = mix(beyondMouth, mouthDay(p, smoothed) * roots.caveDay.rgb * dayFacing(ground.n), byMouth(p));
   let grass = grassShare(smoothed.y, knows.overWater, 1.0);
-  let wall = wallLit(ground, p, smoothed, normalize(roots.eye.xyz - local), 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossBesideGrass(mossSparse(mossRound(p, smoothed), farShare(local)), grass), day, open);
+  let wall = wallLit(ground, p, smoothed, normalize(roots.eye.xyz - local), 0.0, vec4f(${vec3([...CAVE_ROCK_LOOK.stone])}, 0.0), mossBesideGrass(mossSparse(mossRound(p, smoothed), farShare(local) * (1.0 - grass)), grass), day, open);
   let grown = withMeadow(wall.color, ground, wall, 0.0, day, open, grass, turf);
   let lush = mix(turfAt(local, 0.8, 0.2 + 0.8 * ground.cushion), turf, grass) * ${vec3([...FAR_CAVE_LOOK.green.sunny])} * ${f(FAR_CAVE_LOOK.green.gain)};
-  return CarvedWall(mix(grown, lush * day * (0.45 + 0.55 * open), green * ground.moss), ground);
+  return CarvedWall(mix(grown, lush * day * (0.45 + 0.55 * open), green * ground.moss * (1.0 - grass)), ground);
 }
 
 fn dampOf(local: vec3f, relief: f32) -> f32 {

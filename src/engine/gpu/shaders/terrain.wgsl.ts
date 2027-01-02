@@ -482,7 +482,7 @@ ${plan.recipe.cliffs ? `  if (rock > 0.01) {
     let clumps = growthOn(p, growthShown(metresPerPixel), ${smoothedWgsl(plan.recipe.meadow, 'p')});
     grassColor = turfColor(p, biome, in.wild, meadow, stripes, clumps);
     grassColor *= mix(vec3f(1.0), scrubOn(steepness, clumps) * growthLight(clumps, up, sun), sward * clumps.afar);
-    let worn = turfWorn(p, up, tf.wind, metresPerPixel, sward);
+    let worn = turfWorn(p, up * PLANET_RADIUS, up, tf.wind, metresPerPixel, sward);
     grassColor *= worn.tint;
     gusts = worn.gusts;
   }

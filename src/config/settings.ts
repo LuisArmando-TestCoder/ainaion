@@ -914,7 +914,10 @@ import {
 } from '../engine/techniques/index.ts';
 import { GROUND_GRAIN } from '../engine/gpu/shaders/ground-grain.wgsl.ts';
 import { LONG_SHADOWS } from '../engine/gpu/shaders/terrain-field.wgsl.ts';
-import { TURF_SHADE } from '../engine/gpu/shaders/turf-ground.wgsl.ts';
+import {
+  STONE_TURF,
+  TURF_SHADE,
+} from '../engine/gpu/shaders/turf-ground.wgsl.ts';
 import { GIANT_WEATHER } from '../engine/gpu/shaders/giant-weather.wgsl.ts';
 import { VALLEY_MIST } from '../engine/gpu/shaders/valley-mist-look.ts';
 import { TREE_SHADE } from '../engine/gpu/shaders/tree-shade.wgsl.ts';
@@ -2475,6 +2478,7 @@ export const SETTINGS = {
   },
   skies: {
     GIANT_WEATHER,
+    STONE_TURF,
     TURF_NIGHT,
     TURF_SHADE,
   },

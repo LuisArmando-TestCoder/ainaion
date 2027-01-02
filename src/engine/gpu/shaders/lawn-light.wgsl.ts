@@ -2,13 +2,13 @@
 import { CAVE_MEADOW } from '../../world/cave/cave-turf.ts';
 import { GORGE } from '../../world/roots/gorge.ts';
 import { turfNightWgsl } from '../../world/silk.ts';
-import { CAVE_LAWN } from './cave-wall.wgsl.ts';
+import { CAVE_LAWN, glowOnGrass } from './cave-wall.wgsl.ts';
 import { OPEN_LAND, SOD_KNOWN, type Weather } from './grass-soils.wgsl.ts';
 import { BY_THE_SALT_WGSL, NO_SALT_WGSL, ROOTS_LOOK, rootsCommonWgsl } from './roots.wgsl.ts';
 import { standaloneWgsl } from './standalone.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
-export const LAWN_LIGHT = { gorge: 2, glow: 1.6, fromAbove: [0.42, 0.31, 0.24], plainOver: [14, 8] } as const;
+export const LAWN_LIGHT = { gorge: 2, fromAbove: [0.42, 0.31, 0.24], plainOver: [14, 8] } as const;
 
 export const COURT_BOUNCE = 2.4;
 
@@ -17,7 +17,7 @@ export const CAVE_SKY = 'mistToward(normalize(vec3f(0.1, 0.35, 0.9))) * 1.15';
 const L = LAWN_LIGHT;
 const UP = 'vec3f(0.0, 1.0, 0.0)';
 const mossOver = (spot: string): string => `mossRound(${spot}, ${UP}).baked.g`;
-const glowOnGrass = (light: string): string => `${vec3([...CAVE_LAWN.glow])} * (${f(CAVE_LAWN.dim)} + ${f(CAVE_LAWN.lit)} * min(lightOnGrass(vec3f(${light}), 1.0).g, 1.0))`;
+const glowOfMoss = (light: string): string => glowOnGrass(`lightOnGrass(vec3f(${light}), 1.0).g`);
 
 const DAY_UNDERGROUND_WGSL = `
 fn dayUnderground(seen: f32) -> f32 {
@@ -35,7 +35,7 @@ fn lawnDay(local: vec3f, known: f32) -> f32 {
 fn lawnGlow(local: vec3f, known: f32) -> vec3f {
   let byDoor = fromMouth(local);
   let deep = deepLit(local, ${UP}, 1.0, UNSHADED) * deepShare(local);
-  return ${glowOnGrass(mossOver('byDoor'))} + mix(deep, ${CAVE_SKY} * dayUnderground(mouthDay(byDoor, ${UP})), byMouth(byDoor));
+  return ${glowOfMoss(mossOver('byDoor'))} + mix(deep, ${CAVE_SKY} * dayUnderground(mouthDay(byDoor, ${UP})), byMouth(byDoor));
 }
 `;
 
@@ -47,7 +47,7 @@ fn lawnDay(local: vec3f, known: f32) -> f32 {
 }
 
 fn lawnGlow(local: vec3f, known: f32) -> vec3f {
-  return ${glowOnGrass(`mix(${mossOver('local')}, floor(known) / ${f(CAVE_MEADOW.shades)}, sownShare(local.z))`)};
+  return ${glowOfMoss(`mix(${mossOver('local')}, floor(known) / ${f(CAVE_MEADOW.shades)}, sownShare(local.z))`)};
 }
 `;
 
@@ -76,7 +76,7 @@ fn skyOnLawn(root: vec3f, ground: vec3f, known: f32) -> vec3f {
   let above = ${vec3([...L.fromAbove])} * max(n.y, 0.0) * known * roots.across.w;
   let open = roots.skyFill.rgb * (0.5 + 0.5 * n.y) * skyOver(local) * known;
   let gorge = (litByMist(n, known) + above + open) * skyLeft(local) * ${f(L.gorge)};
-  return mix(lawnGlow(local, known) * ${f(L.glow)}, gorge, lawnDay(local, known));
+  return mix(lawnGlow(local, known) * ${f(CAVE_LAWN.shines)}, gorge, lawnDay(local, known));
 }
 `)),
   air: 'airOnLawn(root)',
@@ -93,7 +93,7 @@ export const CAVE_WEATHER: Weather = {
   light: standaloneWgsl('lawn', ['airOnLawn', 'skyOnLawn'], besideTheWorld(`${CAVE_LAWN_WGSL}${AIR_ON_LAWN_WGSL}
 fn skyOnLawn(root: vec3f, known: f32) -> vec3f {
   let local = rootsLocal(root);
-  return (${CAVE_SKY} * lawnDay(local, known) + lawnGlow(local, known)) * ${f(L.glow)};
+  return (${CAVE_SKY} * lawnDay(local, known) + lawnGlow(local, known)) * ${f(CAVE_LAWN.shines)};
 }
 `)),
   air: 'airOnLawn(root)',
