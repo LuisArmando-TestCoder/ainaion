@@ -1,5 +1,6 @@
-/** @central Lets one cloth fall to rest: points joined by threads that do not stretch, threads across the squares that resist shear, and longer ones that resist folding, moved by Verlet steps under gravity with a little air to slow them. The cloth is pinned in pleats on a rod under the ceiling and on a rod on the wall, and falls freely against the wall below. It runs once, while the world is built; in the world the cloths only keep the shape found here. */
+/** @central Lets one cloth fall to rest: points joined by threads that do not stretch, threads across the squares that resist shear, and longer ones that resist folding, drawn together as every cloth is (`pullThreads`) and moved by Verlet steps under gravity with a little air to slow them. The cloth is pinned in pleats on a rod under the ceiling and on a rod on the wall, and falls freely against the wall below. It runs once, while the world is built; in the world the cloths only keep the shape found here. */
 import { GRAVITY } from '../gravity/pull.ts';
+import { pullThreads, type ThreadLine, threadsFrom } from '../mappings/cloth/index.ts';
 import { createRng } from '../rng/index.ts';
 import { type Cut, type Drape, HANGINGS } from '../world/hangings.ts';
 
@@ -32,12 +33,13 @@ export function drapeCloth({ reach, drop, own }: Cut): Drape {
     }
   }
   before.set(at);
-  const threads: number[] = [];
-  const strengths: number[] = [];
+  const light = Float64Array.from(pinned, (isPinned) => 1 - isPinned);
+  const lines: ThreadLine[] = [];
   const join = (row: number, column: number, down: number, right: number, metres: number, strength: number): void => {
     if (row + down >= rows || column + right >= columns || column + right < 0) return;
-    threads.push(row * columns + column, (row + down) * columns + column + right);
-    strengths.push(metres, strength);
+    const [from, to] = [row * columns + column, (row + down) * columns + column + right];
+    const gives = (light[from]! + light[to]!) * (1 / strength - 1);
+    lines.push([from, to, metres, gives, gives]);
   };
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
@@ -49,6 +51,7 @@ export function drapeCloth({ reach, drop, own }: Cut): Drape {
       join(row, column, 0, 2, 2 * cell, DRAPE.bend);
     }
   }
+  const threads = threadsFrom(lines);
   const falls = DRAPE.gravity * DRAPE.stepSeconds ** 2;
   for (let step = 0; step < DRAPE.steps; step++) {
     for (let point = 0; point < pinned.length; point++) {
@@ -61,21 +64,7 @@ export function drapeCloth({ reach, drop, own }: Cut): Drape {
       }
     }
     for (let pass = 0; pass < DRAPE.passes; pass++) {
-      for (let thread = 0; thread < threads.length; thread += 2) {
-        const [a, b] = [threads[thread]!, threads[thread + 1]!];
-        const [freeA, freeB] = [1 - pinned[a]!, 1 - pinned[b]!];
-        if (freeA + freeB === 0) continue;
-        const [p, q] = [a * 3, b * 3];
-        const [x, y, z] = [at[q]! - at[p]!, at[q + 1]! - at[p + 1]!, at[q + 2]! - at[p + 2]!];
-        const metres = Math.sqrt(x * x + y * y + z * z) || 1e-9;
-        const pull = (strengths[thread + 1]! * (metres - strengths[thread]!)) / metres / (freeA + freeB);
-        at[p] = at[p]! + x * pull * freeA;
-        at[p + 1] = at[p + 1]! + y * pull * freeA;
-        at[p + 2] = at[p + 2]! + z * pull * freeA;
-        at[q] = at[q]! - x * pull * freeB;
-        at[q + 1] = at[q + 1]! - y * pull * freeB;
-        at[q + 2] = at[q + 2]! - z * pull * freeB;
-      }
+      pullThreads(at, light, threads, 1);
       for (let point = 0; point < pinned.length; point++) at[point * 3] = Math.min(at[point * 3]!, reach + 0.03);
     }
   }
