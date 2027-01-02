@@ -4,6 +4,8 @@ import { hurried } from '../src/engine/math/patience.ts';
 import { add, distanceBetween, dot, length, normalize, scale, tangentPart, type Vec3 } from '../src/engine/math/vec3.ts';
 import { skinRootsPatiently } from '../src/engine/mesh/roots/root-mesh.ts';
 import { createHighland, createSimulation, type Ground, HIGHLAND, headingToward, type Caverns, PACES, withHighland } from '../src/engine/physics/index.ts';
+import { NO_RIDER_ASK } from '../src/engine/physics/hover-ride.ts';
+import { CHORD } from '../src/engine/world/roots/chord.ts';
 import { FAR_TEMPLE, templePosts } from '../src/engine/world/roots/far-temple.ts';
 import { ROOT_STONE } from '../src/engine/world/roots/root-shape.ts';
 import { layTrunks } from '../src/engine/world/roots/trunks.ts';
@@ -214,4 +216,38 @@ test('the plain and the stone of Voluna hide the rift, and never while any of it
       assert.ok(isBlocked(add(far.origin, add(scale(aside, out * Math.cos(turn)), scale(above, out * Math.sin(turn))))), `the rift shows from ${space.localOf(eye).map((metres) => metres.toFixed(0)).join()}`);
     }
   });
+});
+
+const { chord } = space;
+
+test('the rock round the coloured tunnel is rock, far from every drawn skin, and the tunnel itself is free', () => {
+  for (let along = 200; along < chord.metres - 200; along += 300) {
+    const { isSolid } = highland.withRoots(land, () => chord.worldOf({ aside: 0, over: 0, along }), () => true);
+    for (let turn = 0; turn < 8; turn++) {
+      const beside = (metres: number): Vec3 => chord.worldOf({ aside: Math.sin((turn * Math.PI) / 4) * metres, over: Math.cos((turn * Math.PI) / 4) * metres, along });
+      assert.ok(isSolid!(beside(11)), `a hole ${along} m along`);
+      assert.ok(!isSolid!(beside(3)), `a stone ${along} m along`);
+    }
+  }
+});
+
+test('a hoverboard at full speed keeps to the coloured tunnel, steering or not, and nothing throws it', () => {
+  for (const [along, way] of [[60, 1], [chord.metres / 2, 1], [chord.metres - 60, -1]] as const) for (const steer of [0, 0.25]) {
+    const at = chord.worldOf({ aside: 0, over: -5.4, along });
+    const simulation = startingOn(land, at, normalize(tangentPart(scale(chord.way, way), normalize(at))));
+    const ride = (second: number, throttle: number): void => simulation.step({ forward: 0, turn: 0, rider: { ...NO_RIDER_ASK, throttle, surges: throttle > 0, steer: second % 4 < 1 ? steer : second % 4 > 3 ? -steer : 0 } }, TICK);
+    for (let second = 0; second < 0.5; second += TICK) simulation.step({ forward: 0, turn: 0 }, TICK);
+    simulation.boarding.give();
+    simulation.turnRide();
+    let velocity: Vec3 | null = null;
+    for (let second = 0; second < 9; second += TICK) {
+      ride(second, 1);
+      const now = simulation.boarding.now();
+      const { aside, over } = chord.spotOf(simulation.boarding.placed().at);
+      assert.ok(now && Math.hypot(aside, over) < CHORD.radius, `out of the tunnel after ${second.toFixed(1)} s`);
+      const thrown: number = velocity && second > 2 ? Math.abs(dot(add(now.velocity, scale(velocity, -1)), normalize(simulation.walker().position))) / TICK : 0;
+      assert.ok(thrown < 300, `thrown with ${thrown.toFixed(0)} m/s2 after ${second.toFixed(1)} s from ${along.toFixed(0)}`);
+      velocity = now.velocity;
+    }
+  }
 });

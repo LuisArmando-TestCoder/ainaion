@@ -37,7 +37,8 @@ import { holdUnder } from './board-grip.ts';
 import { HOVER, OPEN_SHAPE, isOffTheField, NO_RIDER_ASK, paceShare, type RideLand, type RiderAsk, type RideState, setOff, stepRide, swungOut, slipOf } from './hover-ride.ts';
 import { createRigidBodies, type Embodied } from './rigid-bodies.ts';
 import { isDown } from './landing.ts';
-import { floorUnder, gapToward, solidIn } from './surface.ts';
+import { floorAlong, roofOver } from './ride-room.ts';
+import { floorUnder, solidIn } from './surface.ts';
 import { GRAVITY } from '../gravity/pull.ts';
 import { gravityOf, swimming, type Ground, type WalkerState } from './walker.ts';
 
@@ -221,11 +222,11 @@ export function rideLandOf(ground: Ground, at: Vec3): RideLand {
     holds: holdUnder(ground, up, isWater),
     isWater,
     isSolid,
-    heightAt: (direction) => {
-      const floor = floorUnder(ground, direction);
+    heightAt: (direction, near) => {
+      const floor = isOutside || near === undefined ? floorUnder(ground, direction) : floorAlong(isSolid, direction, near);
       return level > floor && (isSea || dot(direction, up) > nearby) ? level : floor;
     },
-    ...(!isOutside && { roomOver: (floor: Vec3, most: number) => gapToward(isSolid, add(floor, scale(normalize(floor), 0.1)), normalize(floor), most) ?? most }),
+    ...(!isOutside && { roomOver: (floor: Vec3, most: number) => roofOver(isSolid, floor, most) }),
     ...(ground.wood && { isTrunk: ground.wood.holds }),
   };
 }

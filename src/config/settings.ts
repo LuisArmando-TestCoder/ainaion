@@ -1883,6 +1883,8 @@ import {
   BOARD_TRICKS,
   TRICK_MOTION,
 } from '../engine/anim/board-tricks.ts';
+import { LAND_AHEAD } from '../engine/physics/land-ahead.ts';
+import { RIDE_ROOM } from '../engine/physics/ride-room.ts';
 import { SKATE_FIELD } from '../engine/physics/skate-field.ts';
 import {
   BOARD_ROW,
@@ -3470,12 +3472,14 @@ export const SETTINGS = {
     GROUND_THROWN,
     HOVER,
     HOVERBOARD,
+    LAND_AHEAD,
     LEFT_TO_ITSELF,
     LIMB_IN_WATER,
     MATTER_TINTS,
     ON_THE_BOARD,
     OPEN_SHAPE,
     PLACE_BENDS,
+    RIDE_ROOM,
     RIDING_POSES,
     RIDING_STYLES,
     SKATE_FIELD,

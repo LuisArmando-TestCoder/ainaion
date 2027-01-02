@@ -1,4 +1,4 @@
-/** @central How a hoverboard moves: a plank on an invisible magnetic spring over the shape that physics/skate-field.ts finds. The spring pushes off that shape along its normal and holds back only weakly, so a ramp throws the board and nothing glues it to a wall; it climbs a wall with the speed it has and comes down with the speed it earns. Along the board the speed runs on a smoothstep: HOVER.paces says which speed each way of pushing ends at and how long the whole curve takes, and braking runs it backwards, so the speed eases in and out and meets no wall at the top. The nose turns first and the momentum carries on: physics/board-grip.ts says how hard the ground can push the board aside, so the way bends after the nose, late at speed and on snow, and the nose is drawn back to the way. That push costs speed, and the rider leans into it. A slide is less grip with the nose turned in; it fills `charge`, which is paid back as a surge. `lean` and `slipOf` are positive to the right. In the air the same keys turn the board about itself, and while none is pressed it does a trick of its own (physics/trick-flight.ts) that fits the air there is; the turning goes about the middle of the rider, not about the board. Whoever comes down too far from the slope `bails`. The landing gives back a board that points along its way, whichever end leads. All of it works as on flat land and is carried round the planet step by step, so no speed ever leaves the ground for an orbit. */
+/** @central How a hoverboard moves: a plank on an invisible magnetic spring over the shape that physics/skate-field.ts finds. The spring pushes off that shape along its normal and holds back only weakly, so a ramp throws the board and nothing glues it to a wall; it climbs a wall with the speed it has and comes down with the speed it earns. Along the board the speed runs on a smoothstep: HOVER.paces says which speed each way of pushing ends at and how long the whole curve takes, and braking runs it backwards, so the speed eases in and out and meets no wall at the top. The nose turns first and the momentum carries on: physics/board-grip.ts says how hard the ground can push the board aside, so the way bends after the nose, late at speed and on snow, and the nose is drawn back to the way. That push costs speed, and the rider leans into it. A slide is less grip with the nose turned in; it fills `charge`, which is paid back as a surge. `lean` and `slipOf` are positive to the right. In the air the same keys turn the board about itself, and while none is pressed it does a trick of its own (physics/trick-flight.ts) that fits the air there is; the turning goes about the middle of the rider, not about the board. Whoever comes down too far from both the slope and the upright `bails`. The landing gives back a board that points along its way, whichever end leads. Inside, `withinTheRoom` lets nobody come faster to the stone than what is left before it allows, on all sides and overhead. All of it works as on flat land and is carried round the planet step by step, so no speed ever leaves the ground for an orbit. */
 import { shareOfSmoothstep, smoothstep } from '../math/smoothstep.ts';
 import { turnBetween } from '../math/quaternion.ts';
 import { rotateByQuaternion } from '../math/dual-quaternion.ts';
@@ -7,6 +7,7 @@ import { type BoardTrickName, trickAt } from '../anim/board-tricks.ts';
 import { begun, chosen, flownOn, forecast, remembered, type TrickFlight } from './trick-flight.ts';
 import { momentumOf, PERSON, pushedOn, ratesOf, restingSpin, type Spin, type SpinBuild, type SpinShape, steppedSpin, windsToward } from '../mappings/rigging/index.ts';
 import { heldAside } from './board-grip.ts';
+import { roomToward, RIDE_ROOM } from './ride-room.ts';
 import { feltSurface, type RadiusToward, NOTHING_FELT, type SkateMemory, type SkateSurface } from './skate-field.ts';
 
 export const HOVER = {
@@ -29,6 +30,7 @@ export const HOVER = {
   air: { spins: 6.2, flips: 5.2, rolls: 5.6, quickens: 7, settles: 3.2, from: 0.08, steers: 2.5, middle: 0.95, lifts: 7, levels: 4, looseAbove: 2, triesFor: 0.5 },
   lands: { clean: 0.45, rough: 1.25, bails: 1.05, keeps: 0.55, wobbles: 1.1 },
   walls: { rises: 0.9, bounces: 0.12, keeps: 0.9, feels: 0.45, lifts: 0.5, over: 3, mostUp: 18, paysBack: 24 },
+  stone: { nears: 1.6, quickest: 26, feels: [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2] },
   trunks: { looks: [0.08, 0.2, 0.4, 0.7], beside: 0.55, lanes: 5, pushes: 45, fullBy: 9, high: 0.9, glances: { by: [0.35, 0.7, 1.05, 1.4, 1.9, 2.5], clears: 0.6 }, crashes: { from: 12, boardKeeps: 0.3 } },
   travels: 1.5,
   swaps: 1.5,
@@ -301,12 +303,12 @@ function turnedAloft(state: RideState, ask: RiderAsk, land: RideLand, seconds: n
   return { up, nose, spin, winding: steppedSpin(state.winding, momentum, wishes, SPIN_BUILD, seconds), turned: add(state.turned, scale(spin, seconds)), trick: flown.flight, lately, isSteered, isDeckTurned: state.isDeckTurned !== turnsDeck };
 }
 
-function upTheWall(before: RideState, velocity: Vec3, sunk: number, { heightAt, gravity }: RideLand): { readonly velocity: Vec3; readonly into: number } {
+function upTheWall(before: RideState, velocity: Vec3, sunk: number, near: number, { heightAt, gravity }: RideLand): { readonly velocity: Vec3; readonly into: number } {
   const { feels, bounces, keeps, lifts, over, mostUp } = HOVER.walls;
   const up = normalize(before.at);
   const way = heading(velocity, up, before.way);
   const side = cross(up, way);
-  const felt = (direction: Vec3): number => Math.min(3, heightAt(normalize(add(before.at, scale(direction, feels)))) - length(before.at));
+  const felt = (direction: Vec3): number => Math.min(3, heightAt(normalize(add(before.at, scale(direction, feels))), near) - length(before.at));
   const [ahead, behind, right, left] = [felt(way), felt(scale(way, -1)), felt(side), felt(scale(side, -1))];
   const climbs = add(scale(way, ahead - behind), scale(side, right - left));
   const wall = length(climbs) > 0.05 ? normalize(climbs) : way;
@@ -314,6 +316,23 @@ function upTheWall(before: RideState, velocity: Vec3, sunk: number, { heightAt, 
   const needed = Math.sqrt(2 * gravity * (sunk + over));
   const rises = Math.max(0, Math.min(into * lifts, needed, mostUp) - Math.max(0, dot(velocity, up)));
   return { velocity: add(scale(sub(velocity, scale(wall, into * (1 + bounces))), keeps), scale(up, rises)), into };
+}
+
+function comingUpTo(velocity: Vec3, stone: Vec3, gap: number): Vec3 {
+  const { nears, quickest } = HOVER.stone;
+  const closes = dot(velocity, stone);
+  const most = gap < 0 ? quickest * Math.max(-1, gap / nears) : quickest * (1 - Math.exp(-gap / nears));
+  return closes > most ? add(velocity, scale(stone, most - closes)) : velocity;
+}
+
+function withinTheRoom(velocity: Vec3, { at, nose }: RideState, { normal }: SkateSurface, { isSolid, roomOver }: RideLand): Vec3 {
+  if (!isSolid || !roomOver) return velocity;
+  const ahead = heading(velocity, normal, nose);
+  const side = cross(normal, ahead);
+  const chest = add(at, scale(normal, RIDE_ROOM.eye));
+  const ways = HOVER.stone.feels.map((angle) => add(scale(ahead, Math.cos(angle)), scale(side, Math.sin(angle))));
+  const beside = ways.reduce((held, way) => comingUpTo(held, way, roomToward(isSolid, chest, way)), velocity);
+  return comingUpTo(beside, normal, roomToward(isSolid, chest, normal, RIDE_ROOM.headroom - RIDE_ROOM.eye));
 }
 
 function carriedRound(state: RideState, at: Vec3): RideState {
@@ -327,14 +346,14 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
   const over = normalize(before.at);
   const speed = length(before.velocity);
   const way = speed > travels ? heading(before.velocity, over, before.way) : tiltedToward(before.way, heading(before.nose, over, before.way), follows(6, seconds));
-  const surface = feltSurface({ at: before.at, way: normalize(tangentPart(way, over)), speed, gravity: land.gravity, heightAt: land.heightAt, ...(land.roomOver && { roomOver: land.roomOver }) }, before.memory);
+  const surface = feltSurface({ at: before.at, way: normalize(tangentPart(way, over)), speed, gravity: land.gravity, seconds, upright: dot(before.up, over), heightAt: land.heightAt, ...(land.roomOver && { roomOver: land.roomOver }) }, before.memory);
   const clearance = (length(before.at) - surface.height) * dot(surface.normal, over);
   const wasOff = isOffTheField(before);
   const isLoose = before.trick !== null || (wasOff && before.isSteered && length(before.at) - surface.floor > HOVER.air.looseAbove);
   const { push, held } = isLoose ? { push: 0, held: 0 } : springOff(surface, clearance, before, land.gravity);
   const airFor = held < 0.4 ? before.airFor + seconds : 0;
   const hasLanded = wasOff && airFor === 0;
-  const askew = hasLanded ? Math.acos(clamp(dot(before.up, surface.normal), -1, 1)) : 0;
+  const askew = hasLanded ? Math.acos(clamp(Math.max(dot(before.up, surface.normal), dot(before.up, over)), -1, 1)) : 0;
   if (askew > lands.bails) {
     const falling = { ...before, ...tumbled(before, NO_RIDER_ASK, surface.normal, seconds), velocity: add(before.velocity, scale(over, -land.gravity * seconds)) };
     return { state: carriedRound(falling, add(before.at, scale(falling.velocity, seconds))), struck: 0, landed: 0, bails: true };
@@ -369,22 +388,23 @@ export function stepRide(before: RideState, ask: RiderAsk, land: RideLand, secon
   const { top, shedsAbove } = HOVER.paces;
   if (quick > top && !isAloft) velocity = scale(velocity, mixed(quick, top, follows(shedsAbove, seconds)) / quick);
 
+  velocity = withinTheRoom(velocity, before, surface, land);
   let at = add(before.at, scale(velocity, seconds));
   const risen = dot(velocity, over) * seconds;
   at = scale(normalize(at), length(before.at) + risen);
-  const floor = land.heightAt(normalize(at));
+  const floor = land.heightAt(normalize(at), surface.floor);
   const sunk = floor + clears - length(at);
   const isShut = sunk > walls.rises || land.isTrunk?.(add(at, scale(over, HOVER.trunks.high))) === true;
   let [struck, crashes] = [0, false];
   if (isShut) {
     const glance = land.isTrunk && sunk <= walls.rises ? roundTheTrunk(before.at, heading(velocity, over, way), over, dot(cross(over, way), state.nose) < 0 ? -1 : 1, land.isTrunk) : 0;
-    const climb = glance === 0 ? upTheWall(before, velocity, sunk, land) : null;
+    const climb = glance === 0 ? upTheWall(before, velocity, sunk, surface.floor, land) : null;
     const bounced = climb ? climb.velocity : scale(rotateAround(velocity, over, glance), walls.keeps);
     state = climb ? { ...state, surging: Math.max(state.surging, Math.min(1, climb.into / walls.paysBack)) } : { ...state, nose: rotateAround(state.nose, over, glance) };
     struck = length(sub(velocity, bounced));
     crashes = climb === null && struck > HOVER.trunks.crashes.from;
     velocity = crashes ? scale(bounced, HOVER.trunks.crashes.boardKeeps) : bounced;
-    at = scale(over, Math.max(length(before.at), land.heightAt(over) + clears));
+    at = scale(over, Math.max(length(before.at), land.heightAt(over, surface.floor) + clears));
   } else if (sunk > 0) {
     at = scale(normalize(at), floor + clears);
     const falls = Math.min(0, dot(velocity, surface.normal));

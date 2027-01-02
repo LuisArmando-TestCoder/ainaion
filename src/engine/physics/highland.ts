@@ -134,11 +134,12 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     return { radius: woodsAt(standing).reduce((top, wood) => Math.max(top, wood.topOver(floor, standing)), bare.radius) };
   };
   const reachFor = (direction: Vec3, standing: Vec3): number => (dot(normalize(direction), normalize(standing)) > nearby ? underfoot : ROOT_GROUND.headroom);
+  const landOverChord = (point: Vec3): number => (space.chord.spotOf(point).along > space.chord.metres / 2 ? (beyond?.(normalize(point)) ?? Infinity) : Infinity);
   const inChord = (direction: Vec3, standing: Vec3): number | undefined => {
     const level = length(standing);
     const way = space.chord.floorUnder(direction, level);
     if (!way) return space.chord.isAir(standing) && space.chord.isBeside(direction, level) && level < radius ? level + wall : undefined;
-    const land = way.along > space.chord.metres / 2 ? (beyond?.(normalize(direction)) ?? Infinity) : Infinity;
+    const land = landOverChord(scale(normalize(direction), way.floor));
     if (way.floor > land || (level > way.roof && way.roof < land)) return undefined;
     return level > way.floor - tall ? way.floor : undefined;
   };
@@ -171,8 +172,10 @@ export function createHighland(space: RootSpace, beyond?: (up: Vec3) => number, 
     if (isWood(point)) return true;
     if ((!giants && trunks.holds([x, y, z])) || bridges.touches(point)) return true;
     if (space.chord.isAir(point) || bridges.isHollow(point)) return false;
+    const storeys = ground?.storeys(x, z) ?? [];
+    if (storeys.length === 0 && space.chord.holds(point)) return length(point) < landOverChord(point);
     if (isPast(x, z)) return length(point) < landAt(point, standing).radius;
-    return ground?.storeys(x, z).some(({ bottom, top }) => y > bottom && y < top) ?? false;
+    return storeys.some(({ bottom, top }) => y > bottom && y < top);
   };
 
   const isOnPlain = (y: number): boolean => y > SALAR.level - ON_PLAIN;
