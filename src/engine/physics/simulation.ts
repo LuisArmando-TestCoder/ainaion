@@ -153,6 +153,7 @@ export interface Simulation {
   readonly sun: () => Vec3;
   readonly clockAt: (position: Vec3) => LocalClock;
   readonly creatures: () => readonly Creature[];
+  readonly awakeCreatures: () => readonly Creature[];
   readonly monster: () => Monster;
   readonly befriend: (at: Vec3) => void;
   readonly seenFrom: (eye: Vec3) => void;
@@ -198,7 +199,7 @@ const NO_SAILING: Simulation['sailing'] = { isAloft: () => false, mayRise: () =>
 const QUIETEST_STEP = 0.4;
 const POSE_PACE_CHANGE = 22;
 const HERD_SEED = 1;
-const NOBODY: Population = { step: () => undefined, creatures: () => [], keep: () => () => undefined };
+const NOBODY: Population = { step: () => undefined, creatures: () => [], awake: () => [], keep: () => () => undefined };
 const MONSTER_SEED = 3;
 const WIND_SEED = 5;
 
@@ -1064,6 +1065,7 @@ export function createSimulation(land: Ground, start: Vec3 = FIRST_HOME, heading
     sun: () => planetTurn.sunAt(elapsed),
     clockAt,
     creatures: herd.creatures,
+    awakeCreatures: herd.awake,
     monster: () => monster,
     isAboard: () => boating?.isAboard() === true,
     isBoarding: () => comingAlongside !== null || boating?.isCrossing() === true,

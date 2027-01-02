@@ -54,7 +54,7 @@ function mainView(simulation: Simulation, being: Being, worn: Pick<WornBody, 'bo
   const stepped = simulation.seconds();
   const seconds = Math.max(0, stepped - (1 - blend) * span);
   const { viewProjection, inverseViewProjection } = lensOf(camera, aspect);
-  const animals = simulation.creatures().map(creatureCapsules);
+  const animals = simulation.awakeCreatures().map(creatureCapsules);
   const monster = wendigo.shown();
   const form = wendigo.form();
   const copies = monster.map((shown, copy) => {

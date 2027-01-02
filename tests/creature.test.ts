@@ -143,6 +143,20 @@ test('a being high above or deep below the ground keeps its one animal and does 
   }
 });
 
+test('an animal too far off to be met rests until the being comes near', () => {
+  const ground = pointAt(0, 0);
+  const at = (metres: number): Vec3 => scale(ground, 1 + metres / length(ground));
+  const herd = createPopulation(DUNE_SKINK, 11, at(HERD.wakesWithin * 2), FLAT);
+  const stepBeside = (position: Vec3): void => herd.step({ seconds: STEP, stranger: { ...FAR_AWAY, position }, sounds: [] }, STEP, FLAT);
+  const resting = herd.creatures();
+  stepBeside(at(HERD.wakesWithin * 2));
+  assert.equal(herd.awake().length, 0);
+  herd.creatures().forEach((creature, index) => assert.equal(creature, resting[index], 'a resting animal was stepped'));
+  stepBeside(at(0));
+  assert.deepEqual(herd.awake(), herd.creatures());
+  resting.forEach((creature) => assert.ok(!herd.creatures().includes(creature), 'an animal within reach still rests'));
+});
+
 test('a herd stays where it was when the being leaves for another place, and is found again on return', () => {
   const home = pointAt(0, 0);
   const beyondThePortal = pointAt(0.4, 0.2);

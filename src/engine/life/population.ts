@@ -1,4 +1,4 @@
-/** @central Where the animals live: one animal, far off, per place the being has been, so that meeting one is rare. Each is bound to its place, so leaving through a portal or by flight leaves it where it was and coming back finds it again. Only the one around the being is brought back when it strays, which is measured over the ground: a being in a ship high up or in a hall deep under the rock is above or below its animal and not away from it. */
+/** @central Where the animals live: one animal, far off, per place the being has been, so that meeting one is rare. Each is bound to its place, so leaving through a portal or by flight leaves it where it was and coming back finds it again. Only the one around the being is brought back when it strays, which is measured over the ground: a being in a ship high up or in a hall deep under the rock is above or below its animal and not away from it. An animal too far off to be met rests: it is neither stepped nor shown until the being comes within `HERD.wakesWithin`. */
 import type { Restore } from '../math/restore.ts';
 import { createRng, type Rng } from '../rng/rng.ts';
 import { add, anyPerpendicular, distanceBetween, length, normalize, rotateAround, scale, type Vec3 } from '../math/vec3.ts';
@@ -10,10 +10,11 @@ import { onSurface } from './surface.ts';
 export interface Population {
   readonly step: (world: World, seconds: number, terrain: Terrain) => void;
   readonly creatures: () => readonly Creature[];
+  readonly awake: () => readonly Creature[];
   readonly keep: () => Restore;
 }
 
-export const HERD = { count: 1, nearest: 45, farthest: 140, strayDistance: 170, placementTries: 8, places: 3 };
+export const HERD = { count: 1, nearest: 45, farthest: 140, strayDistance: 170, wakesWithin: 300, placementTries: 8, places: 3 };
 
 interface Herd {
   readonly home: Vec3;
@@ -35,6 +36,8 @@ function placeNear(centre: Vec3, terrain: Terrain, rng: Rng): Vec3 {
 function metresOverGround(creature: Vec3, being: Vec3): number {
   return distanceBetween(creature, scale(normalize(being), length(creature)));
 }
+
+const isAwakeFor = (being: Vec3) => (creature: Creature): boolean => distanceBetween(headOf(creature), being) < HERD.wakesWithin;
 
 function headingFrom(at: Vec3, rng: Rng): Vec3 {
   const up = normalize(at);
@@ -58,6 +61,7 @@ export function createPopulation(species: Species, seed: number, around: Vec3, t
   });
   let visits = 0;
   let herds: readonly Herd[] = [settledAt(0, around, visits)];
+  let being = around;
   const herdAround = (stranger: Vec3): number => {
     const near = herds.findIndex((herd) => distanceBetween(herd.home, stranger) < HERD.strayDistance);
     if (near >= 0) {
@@ -70,21 +74,25 @@ export function createPopulation(species: Species, seed: number, around: Vec3, t
   return {
     step: (world, seconds, terrain) => {
       visits += 1;
-      const followed = herdAround(world.stranger.position);
+      being = world.stranger.position;
+      const isAwake = isAwakeFor(being);
+      const followed = herdAround(being);
       herds = herds.map((herd, place) => {
         const accompanies = place === followed;
         const kept = (creature: Creature, index: number): Creature => {
-          const strayed = accompanies && metresOverGround(headOf(creature), world.stranger.position) > HERD.strayDistance;
-          return strayed ? spawn(place * HERD.count + index, world.stranger.position) : creature;
+          const strayed = accompanies && metresOverGround(headOf(creature), being) > HERD.strayDistance;
+          return strayed ? spawn(place * HERD.count + index, being) : creature;
         };
+        const lived = (creature: Creature): Creature => (isAwake(creature) ? stepCreature(creature, world, seconds, terrain) : creature);
         return {
-          home: accompanies ? world.stranger.position : herd.home,
+          home: accompanies ? being : herd.home,
           visited: accompanies ? visits : herd.visited,
-          creatures: herd.creatures.map((creature, index) => stepCreature(kept(creature, index), world, seconds, terrain)),
+          creatures: herd.creatures.map((creature, index) => lived(kept(creature, index))),
         };
       });
     },
     creatures: () => herds.flatMap((herd) => herd.creatures),
+    awake: () => herds.flatMap((herd) => herd.creatures).filter(isAwakeFor(being)),
     keep: () => {
       const kept = { visits, herds };
       return () => ({ visits, herds } = kept);
