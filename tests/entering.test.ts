@@ -33,7 +33,7 @@ function shuttingWorld(seed: number): { readonly caverns: Caverns; readonly shut
   return {
     shuts,
     caverns: {
-      open: () => undefined, isOpen: () => true, attend: (position) => { here = position; }, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
+      open: () => undefined, isOpen: () => true, rests: () => [], attend: (position) => { here = position; }, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
       withCaves, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, sight: (open) => open, placeAt: () => undefined,
     },
   };

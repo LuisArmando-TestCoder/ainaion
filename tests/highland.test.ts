@@ -18,7 +18,7 @@ highland.open(ground);
 highland.raise();
 const land: Ground = { under: () => ({ radius: PLANET.radius }), sea: 0 };
 const noCaves: Caverns = {
-  open: () => undefined, isOpen: () => false, attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
+  open: () => undefined, isOpen: () => false, rests: () => [], attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
   withCaves: (bare) => bare, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, sight: (open) => open, placeAt: () => undefined,
 };
 const TICK = 1 / 60;

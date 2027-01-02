@@ -23,7 +23,7 @@ const MOST = { strays: 0.002, misses: 0.06, beyondRange: 1 } as const;
 const FEELS = { height: 0.9, step: 0.02, farthest: 30 } as const;
 
 const NO_CAVES: Caverns = {
-  open: () => undefined, isOpen: () => false, attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
+  open: () => undefined, isOpen: () => false, rests: () => [], attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
   withCaves: (land) => land, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, sight: (open) => open, placeAt: () => undefined,
 };
 

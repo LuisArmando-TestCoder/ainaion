@@ -120,7 +120,8 @@ fn stuccoAt(p: vec2f) -> Worked {
   let heart = sqrt(clamp(1.0 - dot(q, q) / 0.02, 0.0, 1.0));
   let sprig = carvedLeaf(side - vec2f(0.0, 0.62), 5.0, 0.3);
   let round_ = length(q);
-  let wreath = sqrt(clamp(1.0 - pow((round_ - 0.8) / 0.045, 2.0), 0.0, 1.0)) * (0.75 + 0.25 * sin(atan2(q.y, q.x) * 28.0 + round_ * 40.0));
+  let strand = (round_ - 0.8) / 0.045;
+  let wreath = sqrt(clamp(1.0 - strand * strand, 0.0, 1.0)) * (0.75 + 0.25 * sin(atan2(q.y, q.x) * 28.0 + round_ * 40.0));
   let bead = vec2f((fract(p.x * 24.0) - 0.5) / 24.0, p.y - 0.045);
   let beads = sqrt(clamp(1.0 - dot(bead, bead) / 0.00032, 0.0, 1.0));
   let fillet = max(lined(p.y - 0.075, 0.004), lined(p.y - 0.015, 0.004));

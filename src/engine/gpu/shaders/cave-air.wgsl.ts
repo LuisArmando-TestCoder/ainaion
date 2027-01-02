@@ -32,6 +32,16 @@ export const WATER_FILM = { bends: 0.55, behind: 20, beingTall: 2.1 } as const;
 export const FALLING_DROP = { wide: 0.011, shine: 0.75 } as const;
 export const POOL_RINGS = { wide: 0.7, tight: 19, steep: 0.42, fades: 0.75, thins: 0.35, glint: 0.38 } as const;
 
+export const METRES_TO_WGSL = `
+fn metresTo(pixel: vec2i, direction: vec3f, ndc: vec2f) -> f32 {
+  let depth = textureLoad(sceneDepth, pixel, 0);
+  if (depth <= 0.0) {
+    return 1000.0;
+  }
+  return dot(unproject(ndc, depth) - frame.camera.xyz, direction);
+}
+`;
+
 export const CAVE_AIR_WGSL = `
 ${CAVE_COMMON_WGSL}
 @group(1) @binding(0) var sceneColor: texture_2d<f32>;
@@ -46,14 +56,7 @@ struct PoolRing {
 @group(0) @binding(6) var<uniform> falling: array<vec4f, ${MOST_DROPS}>;
 ${SCREEN_WGSL}
 
-fn metresTo(pixel: vec2i, direction: vec3f, ndc: vec2f) -> f32 {
-  let depth = textureLoad(sceneDepth, pixel, 0);
-  if (depth <= 0.0) {
-    return 1000.0;
-  }
-  return dot(unproject(ndc, depth) - frame.camera.xyz, direction);
-}
-
+${METRES_TO_WGSL}
 fn onScreen(world: vec3f) -> vec3f {
   let clip = frame.viewProjection * vec4f(world, 1.0);
   return vec3f(clip.xy / max(clip.w, 1e-4) * vec2f(0.5, -0.5) + 0.5, clip.w);

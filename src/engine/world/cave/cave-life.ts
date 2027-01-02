@@ -1,4 +1,5 @@
 /** @central Everything that lives in the caves, and no two caves share it. MOSS_IN says how the moss of each cave glows: sparse torches along the way, white walls dotted with it all around, or walls that are nothing but light. GROWTH says what grows there, CREATURES what moves there, and CLIMBERS how many lizards walk the round walls and the roof of the dark bore. The way through every cave stays open, and nothing hangs low over it. CAVE_WILD is the knob for how far each plant strays from its kind: lean, twist, uneven growth and a slow warp, over a few different bodies. Every place to rest has a warm lantern plant, stone seats and a soft ring of moss, a step aside from the way. CAVE_WALLS_AND_ROOFS says how much rock the foot of each plant takes, on the floor as on the walls and the roofs: points of stone may grow together at their base as real ones do, but none stands in another. */
+import { type Accepting, movedAccepting, takesSitter } from '../../mappings/levels/index.ts';
 import { CAVE_MOUTH } from './cave-mouth.ts';
 import { apartIn, type BiomeRules } from '../placement-rules.ts';
 import { createSpacing, type PlantRoom, roomGrown } from '../plant-spacing.ts';
@@ -161,6 +162,7 @@ export const PLANTING = {
   blockHeight: 3,
   seatRadius: 0.62,
   seatHeight: 0.44,
+  seatSoft: 0.5,
   waterGap: 0.1,
   overHead: 3.4,
   overHeadNear: 2.6,
@@ -519,6 +521,10 @@ export function growCaveLife(shape: CaveShape, floor: CaveFloor): CaveLife {
     creatures: [...creaturesIn(plan, shape, floor, plantDice), ...medusas],
   };
 }
+
+const STOOL = takesSitter({ front: PLANTING.seatSoft, back: -PLANTING.seatSoft, tall: PLANTING.seatHeight, half: PLANTING.seatSoft / 2 });
+
+export const stoolsAmong = (plants: readonly CavePlant[]): readonly Accepting[] => plants.filter(({ kind }) => kind === 'seat').map(({ at, yaw }) => movedAccepting(STOOL, at, yaw + Math.PI));
 
 const BLOCKERS: readonly PlantKind[] = ['mushroom', 'crystal', 'spire', 'lantern'];
 

@@ -1,9 +1,10 @@
 /** @central Everything about the caves that takes long to work out, made in one go and packed into plain arrays that can be handed from one thread to another without copying: the walkable floor, the lit rock in tiles, the outcrop on the land, and the rows of plants, creatures and moss lights. */
+import type { Accepting } from '../../mappings/levels/index.ts';
 import type { Patient } from '../../math/patience.ts';
 import { add } from '../../math/vec3.ts';
 import { caveFloorAt, layCaveFloorPatiently, CAVE_FLOOR, type CaveFloor } from '../../world/cave/cave-floor.ts';
 import { MEDUSA_PARTING } from '../../world/cave/medusa-parting.ts';
-import { blockWithPlants, type CaveCreature, type CavePlant, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch } from '../../world/cave/cave-life.ts';
+import { blockWithPlants, type CaveCreature, type CavePlant, CAVE_WILD, CREATURE_KINDS, growCaveLife, PLANT_KINDS, type MossTorch, stoolsAmong } from '../../world/cave/cave-life.ts';
 import { CHAMBERS } from '../../world/cave/cave-look.ts';
 import { planCave, type Spot } from '../../world/cave/cave-plan.ts';
 import { shapeCave } from '../../world/cave/cave-shape.ts';
@@ -23,6 +24,8 @@ import { BOOK, bookHome } from '../../world/cave/cave-book.ts';
 import { layOnSmoothWall, SMOOTH_WALL } from './smooth-wall.ts';
 import { shadowOnFlat, layWriting, type WritingMesh } from './writing-mesh.ts';
 import { joinedWriting, layFlat } from '../script/flat-ink.ts';
+import { dimmedRests, furnishRoom, LANTERN_ROOM, LANTERN_ROOMS, type LaidRoom, roomHalos } from '../../world/cave/lantern-room.ts';
+import { rockTopNear } from './rock-top.ts';
 import { planGallery } from '../../world/cave/gallery-plan.ts';
 import { writeInGallery } from '../../world/clues/clue-walls.ts';
 import { refrainInCaves, refrainInGallery } from '../../world/clues/refrain.ts';
@@ -64,6 +67,10 @@ export interface RockSkin {
   readonly tiles: readonly RockTile[];
 }
 
+export interface LitRoom extends LaidRoom {
+  readonly lit: readonly Spot[];
+}
+
 export interface CaveLoad {
   readonly floor: CaveFloor;
   readonly rock: RockSkin;
@@ -78,6 +85,8 @@ export interface CaveLoad {
   readonly signs: SignAtlas;
   readonly writing: WritingMesh;
   readonly bookShadow: Float32Array<ArrayBuffer>;
+  readonly rooms: readonly LitRoom[];
+  readonly accepts: readonly Accepting[];
 }
 
 function joined(tiles: readonly CaveTile[]): RockSkin {
@@ -145,7 +154,8 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   yield;
   const refrain = refrainInCaves(shape, [...written, ...story]).map(({ signs }) => signs);
   yield;
-  const moss = mossBesideWriting(spread, [...written, ...refrain.flat()]);
+  const rests = LANTERN_ROOMS.flatMap((described) => shape.plan.places.flatMap((place) => (place.nook === described.nook ? [{ described, place, heart: place.heart, restShare: described.restShare }] : [])));
+  const moss = dimmedRests(mossBesideWriting(spread, [...written, ...refrain.flat()]), rests);
   const plants = clearOfWriting(grown, [...written, ...story, ...refrain.flat()]).filter(({ at }) => isClearOfLittleOne(shape, at));
   yield;
   const deepest = CHAMBERS.length - 1;
@@ -177,7 +187,16 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const rock = joined(yield* caveTilesPatiently(shape, floor, moss, deepest));
   yield;
   const meadow = sowMeadow(shape, rock);
-  const torches = new Float32Array(moss.filter(({ hasHalo }) => hasHalo).flatMap(torchRow));
+  const isRock = ([x, y, z]: Spot): boolean => {
+    const column = shape.column(x, z);
+    return column === undefined || shape.rock(column, y) > 0;
+  };
+  const rooms = rests.map(({ described, place }): LitRoom => {
+    const room = furnishRoom(described, place, { topAt: rockTopNear(rock, place.heart, LANTERN_ROOM.reach), isRock });
+    return { ...room, lit: [room.heart, ...room.things.map(({ at }) => at)].map((at) => lightAt({ at, size: 0.5, along: [0, 1, 0] })) };
+  });
+  yield;
+  const torches = new Float32Array([...moss.filter(({ hasHalo }) => hasHalo), ...rooms.flatMap(roomHalos)].flatMap(torchRow));
   blockWithPlants(floor, plants, CAVE_FLOOR.cell);
   yield;
   const dens = layDens(creatures, rock, floor);
@@ -188,8 +207,8 @@ export function* loadCavePatiently(): Patient<CaveLoad> {
   const writing = joinedWriting([layWriting([...written, ...story.filter(isOnRoughWall)], rock), ...refrain.map((signs) => layWriting(signs, rock)), layOnSmoothWall(story.filter((sign) => !isOnRoughWall(sign)), shape), ...hung]);
   const bookShadow = shadowOnFlat([home[0], home[1] - BOOK.hovers, home[2]], BOOK.shadow);
   const signs = yield* bakeSignsPatiently();
-  return { floor, rock, rift, meadow, dens, signs, writing, bookShadow, plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), crystals, creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), medusas: creatures.filter(({ kind }) => kind === 'jelly'), torches };
+  return { floor, rock, rift, meadow, dens, signs, writing, bookShadow, rooms, accepts: stoolsAmong(plants), plants: rowsOf(lit, LIFE_ROW_FLOATS.plants), crystals, creatures: rowsOf(roaming, LIFE_ROW_FLOATS.creatures), medusas: creatures.filter(({ kind }) => kind === 'jelly'), torches };
 }
 
-export const buffersOf = ({ floor, rock, rift, meadow, plants, crystals, creatures, torches, dens, signs, writing, bookShadow }: CaveLoad): ArrayBuffer[] =>
-  [crystals.rows.buffer, meadow.rows, floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, rift.vertices, rift.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];
+export const buffersOf = ({ floor, rock, rift, meadow, plants, crystals, creatures, torches, dens, signs, writing, bookShadow, rooms }: CaveLoad): ArrayBuffer[] =>
+  [...rooms.map(({ rug }) => rug.heights.buffer), crystals.rows.buffer, meadow.rows, floor.floors.buffer, floor.roofs.buffer, rock.vertices, rock.triangles.buffer, rift.vertices, rift.triangles.buffer, plants.rows.buffer, creatures.rows.buffer, torches.buffer, dens.homes.buffer, dens.heights.buffer, dens.open.buffer, writing.vertices.buffer, bookShadow.buffer, ...signs.copies.map(({ buffer }) => buffer)] as ArrayBuffer[];

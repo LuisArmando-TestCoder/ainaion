@@ -10,6 +10,8 @@ export * from './form-grammar.ts';
 export * from './hewn.ts';
 export * from './joinery.ts';
 export * from './joins.ts';
+export * from './lathe.ts';
+export * from './lattice.ts';
 export * from './limb-nearness.ts';
 export * from './limb-skin.ts';
 export * from './plate.ts';

@@ -8,6 +8,7 @@ import { CAVE_SPACE } from '../../world/cave/cave-space.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
 import { turfUnderground } from '../../world/turf-plan.ts';
 import { GRADIENT_NOISE_WGSL } from '../../world/world.wgsl.ts';
+import { LANTERN_ROOM_LIGHT_WGSL } from './lantern-room-light.wgsl.ts';
 import { turfGroundWgsl } from './turf-ground.wgsl.ts';
 import { f, vec3 } from './wgsl-values.ts';
 
@@ -18,7 +19,7 @@ ${CAVE_COMMON_WGSL}
 @group(0) @binding(4) var grainSampler: sampler;
 @group(0) @binding(7) var grit: texture_3d<f32>;
 @group(0) @binding(8) var lumps: texture_3d<f32>;
-${GRADIENT_NOISE_WGSL}${MOSS_WGSL}${MATERIALS_WGSL}
+${GRADIENT_NOISE_WGSL}${MOSS_WGSL}${MATERIALS_WGSL}${LANTERN_ROOM_LIGHT_WGSL}
 
 struct RockIn {
   @location(0) at: vec3f,
@@ -89,6 +90,7 @@ fn rockFragment(in: RockOut) -> @location(0) vec4f {
   if (grass > 0.0) {
     turf = turfGround(in.world, caveTurned(smoothed), metres, metresPerPixel);
   }
-  return vec4f(withMeadow(color, at, wall, depth, day, open, grass, turf), 1.0);
+  let roomLit = roomGlow(in.local, at.n, pixel) * mix(wall.stone, turf, grass) * (0.35 + 0.65 * open);
+  return vec4f(withMeadow(color, at, wall, depth, day, open, grass, turf) + roomLit, 1.0);
 }
 `;

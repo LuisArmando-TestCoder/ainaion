@@ -5,6 +5,7 @@ import { FLOWER_LOOSE, NEWT_JOINTS } from '../../mesh/cave/cave-growth.ts';
 import { CAVE_WILD, CREATURE_KINDS, PLANT_KINDS, type CreatureKind, type PlantKind } from '../../world/cave/cave-life.ts';
 import { CAVE_COMMON_WGSL } from './cave-common.wgsl.ts';
 import { CAVE_LIGHT } from './cave-light.wgsl.ts';
+import { LANTERN_ROOM_LIGHT_WGSL } from './lantern-room-light.wgsl.ts';
 import { INTERLEAVED_WGSL } from './screen.wgsl.ts';
 import { LONE_LEAF_WGSL } from '../../mappings/textures/index.ts';
 import { f } from './wgsl-values.ts';
@@ -78,6 +79,7 @@ struct PlantRow {
   along: vec4f,
 }
 ${INTERLEAVED_WGSL}
+${LANTERN_ROOM_LIGHT_WGSL}
 ${CREATURE_PATH_WGSL}
 @group(1) @binding(0) var<storage, read> plants: array<PlantRow>;
 @group(1) @binding(1) var<storage, read> creatures: array<CreatureRow>;
@@ -325,6 +327,6 @@ fn growthFragment(in: GrowthOut, @builtin(front_facing) isFront: bool) -> @locat
   if (isPetal) {
     color = petalInCave(color, in.neon, in.onLeaf.xy, dot(n, view), depth, in.chance);
   }
-  return vec4f(color * skin.tone, 1.0);
+  return vec4f((color + roomGlow(in.local, n, metres * 0.0011) * paint) * skin.tone, 1.0);
 }
 `;

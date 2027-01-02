@@ -12,6 +12,8 @@ import { heldBookWgsl } from '../src/engine/gpu/shaders/held-book.wgsl.ts';
 import { CAVE_WRITING_WGSL } from '../src/engine/gpu/shaders/cave-writing.wgsl.ts';
 import { caveRockWgsl } from '../src/engine/gpu/shaders/cave-rock.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from '../src/engine/gpu/shaders/cave-growth.wgsl.ts';
+import { LANTERN_AIR_WGSL } from '../src/engine/gpu/shaders/lantern-air.wgsl.ts';
+import { LANTERN_ROOM_WGSL } from '../src/engine/gpu/shaders/lantern-room.wgsl.ts';
 import { BAT_WGSL } from '../src/engine/gpu/shaders/bat.wgsl.ts';
 import { rootWritingWgsl } from '../src/engine/gpu/shaders/root-writing.wgsl.ts';
 import { carryWgsl, settleWgsl, spinWgsl } from '../src/engine/gpu/shaders/giant-weather.wgsl.ts';
@@ -210,6 +212,8 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'floating book': FLOATING_BOOK_WGSL,
   'held book': heldBookWgsl(plan),
   'cave growth': CAVE_GROWTH_WGSL,
+  'lantern room': LANTERN_ROOM_WGSL,
+  'lantern air': LANTERN_AIR_WGSL,
   'cave air': CAVE_AIR_WGSL,
   'giant weather spun': spinWgsl(VOLUNA_SKY),
   'giant weather settled': settleWgsl(VOLUNA_SKY),

@@ -32,3 +32,6 @@ export * from './rainbow.wgsl.ts';
 export * from './crystal-optics.wgsl.ts';
 export * from './baked-motion.wgsl.ts';
 export * from './dew.wgsl.ts';
+export * from './laser-figure.wgsl.ts';
+export * from './lava-wax.wgsl.ts';
+export * from './smoke-ribbon.wgsl.ts';

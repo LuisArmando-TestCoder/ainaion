@@ -35,6 +35,7 @@ const ELEMENTS = {
   timber: { body: 'planned', home: ['timber', 'rowboat'], shares: ['weatheredWoodWgsl'], apart: [] },
   temple: { body: 'planned', home: ['temple', 'stained-glass', 'hall-day', 'hall-shafts', 'hall-veils'], apart: [] },
   rooms: { body: 'planned', home: ['hotel'], apart: [] },
+  lanternRooms: { body: 'planned', home: ['lantern-room', 'lantern-air'], shares: ['LANTERN_ROOM_LIGHT_WGSL'], apart: [] },
   houses: { body: 'planned', home: ['chalet', 'chalet-light', 'baked-faces'], apart: [] },
   airships: { body: 'planned', home: ['airship'], shares: ['airshipSpaceWgsl'], apart: [] },
   whiteMaze: { body: 'planned', home: ['gallery'], apart: [] },

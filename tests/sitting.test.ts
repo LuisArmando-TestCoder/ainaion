@@ -30,7 +30,7 @@ function visit(place: RestingPlace, [across, out]: readonly [number, number], ha
   const up = normalize(place.at);
   const gliding = createGliding(null);
   if (hasStaff) gliding.give();
-  const simulation = met ?? createSimulation(land, up, undefined, undefined, undefined, createTimbers(work), gliding, undefined, createSeating(places));
+  const simulation = met ?? createSimulation(land, up, undefined, undefined, undefined, createTimbers(work), gliding, undefined, createSeating(() => places));
   simulation.teleport(normalize(add(place.at, add(scale(cross(up, place.faces), across), scale(place.faces, out)))), place.faces);
   const pass = (seconds: number, ahead = 0, each: () => void = () => undefined): void => {
     for (let t = 0; t < seconds; t += STEP) {
@@ -60,7 +60,7 @@ test('the temple has seats of both kinds, each with a view and room for the legs
 });
 
 test('wherever the help is shown round a seat, the being gets there and sits down without a leap', () => {
-  const simulation = createSimulation(land, normalize(bench.at), undefined, undefined, undefined, createTimbers(work), createGliding(null), undefined, createSeating(places));
+  const simulation = createSimulation(land, normalize(bench.at), undefined, undefined, undefined, createTimbers(work), createGliding(null), undefined, createSeating(() => places));
   let tried = 0;
   places.forEach((place, index) => {
     const beside = place.half + 0.9;

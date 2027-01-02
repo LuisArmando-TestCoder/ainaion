@@ -148,6 +148,16 @@ const OBJECTS = {
     things: ['fern', 'reed', 'tendril', 'mushroom', 'crystal', 'frostflower', 'spire', 'bracket', 'cushion', 'liana', 'lantern', 'seat'],
     skin: { livingLeaf: ['fern', 'reed', 'tendril', 'liana'], livingPetal: ['frostflower'] },
   },
+  'things of the lantern rooms': {
+    where: 'Round the ring of seats and the lotus lamp between two great caves, on uneven rock; brass, old wood, wool, glass and smoke, lit by nothing but their own lamps and lasers.',
+    paintedBy: ['lantern-room', 'lantern-air'],
+    builtIn: ['mesh/cave/lantern-room-mesh.ts', 'world/cave/lantern-things.ts', 'world/cave/lantern-room.ts'],
+    kinds: { 'world/cave/lantern-things.ts': 'LANTERN_THINGS' },
+    things: ['rug', 'low table', 'lava lamp', 'oil lamp', 'lattice screen', 'lattice lantern', 'cassette', 'ashtray', 'incense holder', 'laser projector'],
+    skin: { PILE_GRAMMAR: ['rug'], METAL_GRAMMAR: ['low table', 'lava lamp', 'oil lamp', 'lattice lantern', 'incense holder', 'laser projector'], TIMBER_GRAMMAR: ['lattice screen'], LEATHER_GRAMMAR: ['cassette'], POTTERY_GRAMMAR: ['ashtray'] },
+    shape: { rugFaces: ['rug'], latheFaces: ['low table', 'lava lamp', 'oil lamp', 'ashtray', 'incense holder'], latticeFaces: ['lattice screen', 'lattice lantern'], raisedFaces: ['cassette'], easedFaces: ['laser projector'] },
+    body: { bounded: ['rug'], turnedOf: ['low table', 'lava lamp', 'oil lamp', 'ashtray', 'incense holder'], wovenBody: ['lattice screen', 'lattice lantern'], boxOf: ['cassette', 'laser projector'] },
+  },
   water: {
     where: 'Seas, lakes, rivers, falls and pools of both planets, against banks, stone and salt.',
     paintedBy: ['composite', 'river', 'rift-stream', 'salt-mirror', 'cave-air', 'shed-water'],
@@ -363,7 +373,7 @@ const OBJECTS = {
 };
 
 const SHAPE_TOOLS = [
-  'mesh/airship/airship-shapes.ts', 'mesh/blended-solid.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
+  'mesh/airship/airship-shapes.ts', 'mesh/blended-solid.ts', 'mesh/cave/cave-dens.ts', 'mesh/cave/cave-load.ts', 'mesh/cave/mouth-mesh.ts', 'mesh/cave/rock-top.ts', 'mesh/cave/shared-corners.ts', 'mesh/cave/surface-net.ts',
   'mesh/chunk-indices.ts', 'mesh/coarse-loft.ts', 'mesh/curve.ts', 'mesh/ground-strays.ts', 'mesh/index.ts', 'mesh/indexed.ts', 'mesh/measured.ts', 'mesh/motions/', 'mesh/packed-work.ts',
   'mesh/solid-mesh.ts', 'mesh/strewn/mesh-spots.ts', 'mesh/strewn/plant-stands.ts', 'mesh/strided-grid.ts',
   'mesh/roots/cave-sight.ts', 'mesh/roots/cave-spots.ts', 'mesh/roots/cave-strewn.ts', 'mesh/roots/ground-below.ts', 'mesh/roots/jungle-grown.ts', 'mesh/roots/jungle-sown.ts', 'mesh/roots/land-round.ts',

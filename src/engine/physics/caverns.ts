@@ -1,4 +1,7 @@
 /** @central The caves as the being meets them. Under the hill the ground is the floor of the caves, and past the last hall the flat floor and straight walls of the white rooms. They lie as deep under Voluna as the pass that leads to them, and pull as weakly as the depth there says. The being is attended to before each step, because the caves hang over the very land they open in and only the being's own height tells the two apart. Whoever is found inside the rock, because the caves were another shape when they left, is set down on the nearest step of the way. The floating book is walked around only while it floats: once it is taken, its place is open floor. */
+import type { Accepting } from '../mappings/levels/index.ts';
+import type { BuiltFrame } from '../world/bridges/bridge-ground.ts';
+import { type RestingPlace, restsInBent } from '../world/resting-places.ts';
 import { length, normalize, scale, type Vec3 } from '../math/vec3.ts';
 import { PURE } from '../world/ground-kind.ts';
 import { bookHome, isInBook } from '../world/cave/cave-book.ts';
@@ -7,6 +10,7 @@ import { type Spot, wayPoints } from '../world/cave/cave-plan.ts';
 import { cavePools, POOL_SHORE } from '../world/cave/cave-view.ts';
 import type { CaveShape } from '../world/cave/cave-shape.ts';
 import { CAVE_SPACE, type CaveSpace } from '../world/cave/cave-space.ts';
+import { bodyOfRooms, type LaidRoom, type RoomBodies } from '../world/cave/lantern-room.ts';
 import { ceilingOver, galleryClearance, type GalleryPlan } from '../world/cave/gallery-plan.ts';
 import type { Sight } from '../world/voxel-sight.ts';
 import { type CaveDrips, createCaveDrips, type FallingDrops } from './cave-drips.ts';
@@ -33,8 +37,14 @@ export interface Drip {
   readonly waterDepth: number;
 }
 
+export interface CaveFittings {
+  readonly rooms: readonly LaidRoom[];
+  readonly accepts: readonly Accepting[];
+}
+
 export interface Caverns {
-  readonly open: (floor: CaveFloor) => void;
+  readonly open: (floor: CaveFloor, { rooms, accepts }?: CaveFittings) => void;
+  readonly rests: () => readonly RestingPlace[];
   readonly isOpen: () => boolean;
   readonly attend: (position: Vec3) => void;
   readonly arrive?: (position: Vec3) => void;
@@ -59,6 +69,12 @@ export interface Underground extends Caverns {
 export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: GalleryPlan, isBookFloating: () => boolean = () => true): Caverns {
   const { plan } = shape;
   let floor: CaveFloor | undefined;
+  let furnished: RoomBodies | undefined;
+  let rests: readonly RestingPlace[] = [];
+  const frameAt = (at: Spot): BuiltFrame => {
+    const foot = space.worldOf(at);
+    return { foot, up: normalize(foot), ahead: space.across, aside: space.inward };
+  };
   const pools = cavePools(plan);
   const book = bookHome(shape);
   const isBookAt = (x: number, z: number): boolean => isInBook([x, 0, z], book) && isBookFloating();
@@ -74,7 +90,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
     const wall = plan.gallery[1] + CAVERN.wallRises;
     if (room) return galleryClearance(gallery, room[0], room[2]) < CAVERN.shoulder || isBookAt(x, z) ? wall : plan.gallery[1];
     const under = floor && caveFloorAt(floor, x, z);
-    if (under !== undefined) return under;
+    if (under !== undefined) return furnished?.topAt(x, z, under) ?? under;
     return z < 1.5 ? 0 : (shape.column(x, z)?.floor ?? 0) + CAVERN.wallRises;
   };
 
@@ -96,7 +112,7 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   const isRockIn = ([x, y, z]: Spot): boolean => {
     if (inRooms(x, z)) return !isAir(x, y, z) || isBookAt(x, z);
     const column = shape.column(x, z);
-    return column === undefined || shape.rock(column, y) > 0;
+    return column === undefined || shape.rock(column, y) > 0 || (furnished?.holds([x, y, z]) ?? false);
   };
 
   const isAir = (x: number, y: number, z: number): boolean => {
@@ -108,10 +124,13 @@ export function createCaverns(space: CaveSpace, shape: CaveShape, gallery: Galle
   };
 
   return {
-    open: (laid) => {
+    open: (laid, fittings) => {
       floor = laid;
+      furnished = fittings && bodyOfRooms(fittings.rooms);
+      rests = restsInBent(frameAt, fittings?.accepts ?? []);
       drips = createCaveDrips(plan, laid);
     },
+    rests: () => rests,
     isOpen: () => floor !== undefined,
     attend: (position) => {
       isBeneath = space.holds(position);

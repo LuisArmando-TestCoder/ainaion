@@ -1,6 +1,27 @@
 /** @central Every tunable table of the project, grouped by what it shapes. A table stays defined beside the code that uses it and is listed here, so there is one place to find, read and compare every setting. tests/settings.test.ts fails when an exported table is missing from this registry. */
 import { BALL_SHELF } from '../engine/math/ball-shelf.ts';
 import { WATER_IN_PICTURE } from '../engine/world/water-in-picture.ts';
+import { ROOM_SEEN } from '../engine/gpu/lantern-room-pass.ts';
+import { LANTERN_AIR } from '../engine/gpu/shaders/lantern-air.wgsl.ts';
+import { LANTERN_LIGHT_LOOK } from '../engine/gpu/shaders/lantern-room-light.wgsl.ts';
+import { LANTERN_ROOM_LOOK } from '../engine/gpu/shaders/lantern-room.wgsl.ts';
+import { ROOM_MESH } from '../engine/mesh/cave/lantern-room-mesh.ts';
+import { ROCK_TOP } from '../engine/mesh/cave/rock-top.ts';
+import { LASER_FIGURE } from '../engine/techniques/laser-figure.wgsl.ts';
+import { LAVA_WAX } from '../engine/techniques/lava-wax.wgsl.ts';
+import { SMOKE_RIBBON } from '../engine/techniques/smoke-ribbon.wgsl.ts';
+import { LANTERN_ROOM } from '../engine/world/cave/lantern-room.ts';
+import {
+  BURNING_TIPS,
+  CAGE,
+  CASSETTE,
+  LANTERN_LATTICE,
+  LAVA_GLASS,
+  OIL_FLAME,
+  SCREEN_LATTICE,
+  SCREEN_SIZE,
+  THING_FORMS,
+} from '../engine/world/cave/lantern-things.ts';
 import { WHALE_THREADS } from '../engine/world/whale-rig.ts';
 import { DUSK_STYLE } from '../engine/world/hotel/dusk-style.ts';
 import { DAWN_STYLE } from '../engine/world/hotel/dawn-style.ts';
@@ -2647,6 +2668,27 @@ export const SETTINGS = {
     ROOT_MIST,
     WATER_FILM,
   },
+  lanternRooms: {
+    BURNING_TIPS,
+    CAGE,
+    CASSETTE,
+    LANTERN_AIR,
+    LANTERN_LATTICE,
+    LANTERN_LIGHT_LOOK,
+    LANTERN_ROOM,
+    LANTERN_ROOM_LOOK,
+    LASER_FIGURE,
+    LAVA_GLASS,
+    LAVA_WAX,
+    OIL_FLAME,
+    ROCK_TOP,
+    ROOM_MESH,
+    ROOM_SEEN,
+    SCREEN_LATTICE,
+    SCREEN_SIZE,
+    SMOKE_RIBBON,
+    THING_FORMS,
+  },
   skies: {
     GIANT_WEATHER,
     STONE_TURF,
@@ -3386,6 +3428,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'ASLEEP',
   'AT_EASE',
   'AT_REST',
+  'BEAM_DRAW',
   'BODIES',
   'BOOK_CURVES',
   'BOOK_FORMATS',
@@ -3433,6 +3476,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'HYDRIDES',
   'KNITTED',
   'LAND_SLOT',
+  'LASER_ROW',
   'LEAVING_WATER',
   'LEFT_ALONE',
   'LENS_LEFT_ALONE',
@@ -3489,6 +3533,7 @@ export const NOT_SETTINGS: readonly string[] = [
   'RIFT_WEATHER',
   'RIGID_ROW',
   'ROCK_NAMES',
+  'ROOM_HOLDS',
   'SANCTUARY_VERTEX',
   'SETTINGS',
   'SHED_FLOATS',

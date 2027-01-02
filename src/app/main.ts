@@ -400,7 +400,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const cavesLoading = cavesWorkedOut.then((load) => {
     signal.throwIfAborted();
     renderer.openCaves(load);
-    caverns.open(load.floor);
+    caverns.open(load.floor, load);
     highland.raise();
     newts = createNewts(load.dens, { radius: CAVE_SPACE.radius, worldOf: caveRoom.worldOf, localOf: caveRoom.localOf });
     newtsGlide = createInBetween(newts.rows().length, { stride: NEWT_ROW_FLOATS, farthestMove: 0.5 });
@@ -462,7 +462,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   const boating = createBoating(berths, flowingWorld((position) => beneath.withCaves(timbers.withDecksUnder(land, () => position), () => position, rootsRoom.reaches)), [...sanctuaryWaters(seed, SANCTUARY_WATER_METRES), ...drownedStreet.keptClear]);
   const dodging = createDodging();
   const livedIn = voluna.recipe.chalet?.laidOf(seed);
-  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), beneath, createSeating([...restingPlacesOf(temple), ...(livedIn ? restsIn(livedIn.frame, livedIn.accepts) : []), ...hotelRests(rootsRoom)]), planetTurn, dodging, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, createHandling(livedIn ? [livedIn] : []));
+  const restsOutside = [...restingPlacesOf(temple), ...(livedIn ? restsIn(livedIn.frame, livedIn.accepts) : []), ...hotelRests(rootsRoom)];
+  const simulation = createSimulation(land, start, opensAtStairs?.toward, treeSite.base, boating, timbers, createGliding(survey.timber.lastCanyon ?? null), beneath, createSeating(() => (caverns.isBeneath() ? caverns.rests() : restsOutside)), planetTurn, dodging, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, createHandling(livedIn ? [livedIn] : []));
   simulation.boarding.give();
   let telescope = undefined as TelescopePlay | undefined;
   const onlooker = (): Vec3 => (telescope?.isInLens() ? telescope.lensAt() : simulation.walker().position);

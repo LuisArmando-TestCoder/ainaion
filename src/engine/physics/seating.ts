@@ -129,7 +129,7 @@ function spotsOn(place: RestingPlace, position: Vec3): readonly Spot[] {
   return [first, ...others.filter((along) => Math.abs(along) <= most)].map((along) => ({ place, along }));
 }
 
-export function createSeating(places: readonly RestingPlace[]): Seating {
+export function createSeating(places: () => readonly RestingPlace[]): Seating {
   let chosen: Chosen | null = null;
   let isSitting = false;
   let isRising = false;
@@ -140,7 +140,7 @@ export function createSeating(places: readonly RestingPlace[]): Seating {
 
   const nearestTo = (position: Vec3): RestingPlace | null => {
     let [best, metres]: [RestingPlace | null, number] = [null, SEATING.reach];
-    for (const place of places) {
+    for (const place of places()) {
       if (length(sub(place.at, position)) > Math.hypot(place.half, place.deep) + SEATING.reach + 1) continue;
       const here = metresFrom(place, position);
       if (here < metres) [best, metres] = [place, here];

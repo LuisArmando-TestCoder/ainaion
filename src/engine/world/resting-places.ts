@@ -1,5 +1,5 @@
-/** @central The one list of places to sit and to lie. Any part of the world that has seats or beds has them here as `RestingPlace`s: the point on the floor beneath the middle, the way one looks from it, how high its top is, half its length across, half its depth, and how far one leans back. A place lower than `RESTS.lowSeat` is a cushion or a flat stone, where one kneels and sits on the heels, as in a Japanese hall. A bed looks from the pillow to the feet and has a lane for each sleeper. Nobody writes such a list by hand: a piece declares what it accepts (mappings/levels), and `restsIn` finds every seat and bed among the pieces of a house wherever it stands. */
-import { type Accepting, PERSON } from '../mappings/levels/index.ts';
+/** @central The one list of places to sit and to lie. Any part of the world that has seats or beds has them here as `RestingPlace`s: the point on the floor beneath the middle, the way one looks from it, how high its top is, half its length across, half its depth, and how far one leans back. A place lower than `RESTS.lowSeat` is a cushion or a flat stone, where one kneels and sits on the heels, as in a Japanese hall. A bed looks from the pillow to the feet and has a lane for each sleeper. Nobody writes such a list by hand: a piece declares what it accepts (mappings/levels), and `restsIn` finds every seat and bed among the pieces of a house wherever it stands. Where the floor is bent, as in the caves, `restsInBent` asks for the frame at each place. */
+import { type Accepting, PERSON, type Spot } from '../mappings/levels/index.ts';
 import { add, normalize, scale, tangentPart, type Vec3 } from '../math/vec3.ts';
 import type { BuiltFrame } from './bridges/bridge-ground.ts';
 import { fromShrine, SHRINE } from './shrine.ts';
@@ -54,5 +54,7 @@ export function restsIn({ foot, up, ahead, aside }: BuiltFrame, accepting: reado
     return [{ at, faces, tall, half, deep, isOpenBehind: true, leans: how.does === 'sits' ? how.leans ?? 0 : 0, ...lanes }];
   });
 }
+
+export const restsInBent = (frameAt: (at: Spot) => BuiltFrame, accepting: readonly Accepting[]): readonly RestingPlace[] => accepting.flatMap((each) => restsIn(frameAt(each.where.at), [{ ...each, where: { ...each.where, at: [0, 0, 0] } }]));
 
 export const restingPlacesOf = (temple: Temple | undefined): readonly RestingPlace[] => (temple ? templeRests(temple) : []);

@@ -23,7 +23,7 @@ const MOST = { seconds: 9.5, leap: 0.23, forced: 3, forcedFrom: 0.3 } as const;
 const USED: readonly string[] = ['the tea room', 'the library', "the captain's cabin", "the weaver's room", 'the belly of the whale', 'the balloon room'];
 
 const NO_CAVES: Caverns = {
-  open: () => undefined, isOpen: () => false, attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
+  open: () => undefined, isOpen: () => false, rests: () => [], attend: () => undefined, leave: () => undefined, holds: () => false, isBeneath: () => false, dripped: () => [], falling: () => undefined,
   withCaves: (land) => land, halls: { holds: () => false, under: () => ({ radius: 0 }), waterRadius: 0 }, sight: (open) => open, placeAt: () => undefined,
 };
 const bare: Ground = { under: () => ({ radius: PLANET.radius }), sea: 0 };
@@ -49,7 +49,7 @@ function spotsRound({ cell: { low, high }, accepting: { where: { at: [x, , z], t
 
 function standingBy(place: Place): { readonly ground: Ground; readonly at: Vec3 } | undefined {
   const frame = place.hotel.frameIn(space);
-  const seating = createSeating(restsIn(frame, [place.accepting]));
+  const seating = createSeating(() => restsIn(frame, [place.accepting]));
   for (const spot of spotsRound(place)) {
     const at = worldOfHotel(frame, spot);
     beneath.attend(at);
@@ -70,7 +70,8 @@ function visitorAt(at: Vec3, ahead: Vec3): Simulation {
   let simulation: Simulation | null = null;
   const stands = (): Vec3 => simulation?.walker().position ?? at;
   const indoors = beneath.withCaves(bare, stands, () => true);
-  simulation = createSimulation(indoors, normalize(at), ahead, undefined, undefined, undefined, undefined, undefined, createSeating(hotelRests(space)));
+  const rests = hotelRests(space);
+  simulation = createSimulation(indoors, normalize(at), ahead, undefined, undefined, undefined, undefined, undefined, createSeating(() => rests));
   return simulation;
 }
 

@@ -39,6 +39,8 @@ import { CAVE_FRAME, INK_ROWS } from './shaders/cave-common.wgsl.ts';
 import { CAVE_GROWTH_WGSL } from './shaders/cave-growth.wgsl.ts';
 import { caveRockWgsl } from './shaders/cave-rock.wgsl.ts';
 import { GALLERY_WGSL } from './shaders/gallery.wgsl.ts';
+import { createLanternRoomPass } from './lantern-room-pass.ts';
+import { ROOM_BINDING } from './shaders/lantern-room-light.wgsl.ts';
 import { createScriptDrawer } from './script-drawer.ts';
 import type { FrameView } from './view.ts';
 import type { PlanetPlan } from '../world/planet-recipe.ts';
@@ -135,14 +137,16 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       { binding: 6, visibility: VERTEX, buffer: { type: 'uniform' } },
       { binding: 7, visibility: both, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 8, visibility: FRAGMENT, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: ROOM_BINDING, visibility: both, buffer: { type: 'uniform' } },
     ],
   });
+  const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }] });
+  const lanterns = createLanternRoomPass(device, caveLayout, screenLayout);
   const drops = uniform(MOST_DROPS * 16, 'cave drops');
-  const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }, { binding: 7, resource: noise.grit.createView() }, { binding: 8, resource: noise.lumps.createView() }] });
+  const groupOf = (lens: GPUBuffer, own: GPUBuffer): GPUBindGroup => device.createBindGroup({ label, layout: caveLayout, entries: [{ binding: 0, resource: { buffer: lens } }, { binding: 1, resource: { buffer: own } }, { binding: 2, resource: { buffer: inks } }, { binding: 3, resource: noise.shape.createView() }, { binding: 4, resource: repeating }, { binding: 5, resource: { buffer: world.ripples } }, { binding: 6, resource: { buffer: drops } }, { binding: 7, resource: noise.grit.createView() }, { binding: 8, resource: noise.lumps.createView() }, { binding: ROOM_BINDING, resource: { buffer: lanterns.frame } }] });
   const caveGroup = groupOf(world.frame, frame);
   const mirrorGroup = groupOf(mirror.frame, mirrorCave);
   const rowsLayout = device.createBindGroupLayout({ label: 'cave rows', entries: [0, 1, 2, 3].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' as const } })) });
-  const screenLayout = device.createBindGroupLayout({ label: 'cave screen', entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'float' } }, { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } }, { binding: 2, visibility: FRAGMENT, sampler: { type: 'filtering' } }, { binding: 3, visibility: FRAGMENT, texture: { sampleType: 'float' } }] });
   const galleryLayout = device.createBindGroupLayout({
     label: 'gallery',
     entries: [
@@ -302,7 +306,8 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       crystals.forget(scene);
     },
     drawCrystals: (encoder, scene, region) => crystals.drawLarge(encoder, scene, region, caveGroup),
-    fill: ({ rock: { vertices, triangles, tiles }, meadow: sown, plants: grown, crystals: grownCrystals, creatures: living, medusas: drifting, torches, dens, ...written }) => {
+    fill: ({ rock: { vertices, triangles, tiles }, meadow: sown, plants: grown, crystals: grownCrystals, creatures: living, medusas: drifting, torches, dens, rooms: furnished, ...written }) => {
+      lanterns.fill(furnished);
       script.open(written);
       crystals.fill(grownCrystals);
       meadow.fill(sown);
@@ -343,6 +348,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       meadow.look(seen.eye, seen.being, frameData[CAVE_FRAME.offsets.day! + 3]!);
       device.queue.writeBuffer(frame, 0, frameData);
       if (view.drops) device.queue.writeBuffer(drops, 0, view.drops.rows as Float32Array<ArrayBuffer>);
+      lanterns.look(seen, view.seconds);
       bats.look(view.bats);
       if (skin && view.newts) device.queue.writeBuffer(skin.newts, 0, view.newts as Float32Array<ArrayBuffer>);
       if (skin && view.caveMedusas) device.queue.writeBuffer(skin.medusas, 0, view.caveMedusas as Float32Array<ArrayBuffer>);
@@ -377,6 +383,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
       }
       triangles += meadow.draw(pass, view, seen.eye, (centre, radius, within) => isShown(seen, centre, radius, within));
       pass.setBindGroup(0, caveGroup);
+      triangles += lanterns.drawThings(pass, seen, (centre, radius, within) => isShown(seen, centre, radius, within));
       pass.setBindGroup(1, skin.life);
       pass.setVertexBuffer(0, growthVertices);
       pass.setIndexBuffer(growthIndices, 'uint32');
@@ -419,6 +426,7 @@ export function createCavePass(device: GPUDevice, world: WorldResources, noise: 
         }
         pass.setPipeline(creatureHalos.now);
         for (const { centre, radius, first, count } of skin.creatures) if (isShown(seen, centre, radius, CAVES_SEEN.creatures)) pass.draw(6, count, 0, first);
+        lanterns.drawAir(pass, seen, (centre, radius, within) => isShown(seen, centre, radius, within));
         pass.setPipeline(motes.now);
         pass.draw(6, Math.floor(climateAt(seen.depth).density * SPORES.close));
         if (view.drops && view.drops.count > 0) {
