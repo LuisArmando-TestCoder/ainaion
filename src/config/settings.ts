@@ -1682,6 +1682,7 @@ import { POINT_OF_VIEW } from '../app/point-of-view.ts';
 import { INK_LOOK } from '../engine/gpu/shaders/ink.wgsl.ts';
 import { CARD_LOSSES } from '../app/card-losses.ts';
 import { RENDER_SCALE } from '../app/render-scale.ts';
+import { PROCESSOR_PACE } from '../app/frame-ledger.ts';
 import {
   LATCH,
   STEERING,
@@ -3421,6 +3422,7 @@ export const SETTINGS = {
     POTTERY_GRAMMAR,
     POURED_WATER,
     PRISM,
+    PROCESSOR_PACE,
     RAPTOR_EYE,
     RELIEF,
     RENDER_SCALE,

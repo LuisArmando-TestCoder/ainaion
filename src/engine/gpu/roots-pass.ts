@@ -88,11 +88,18 @@ const CLOSING_LAND = { centre: [(LEAST[0] + MOST[0]) / 2, GORGE.rim, (LEAST[2] +
 
 const [, FLOWERS_GONE] = ROOT_FLOWERS.fades;
 
+type OnItsGround<Tile> = Tile & { readonly isOnPlain: boolean };
+
+const onItsGround = <Tile extends Pick<RootTile, 'centre' | 'radius'>>(tile: Tile): OnItsGround<Tile> => {
+  const { centre: [x, y, z], radius } = tile;
+  return { ...tile, isOnPlain: y > GORGE.rim - ROOTS_SEEN.plain.under && offMouth(x, z) > radius + ROOTS_SEEN.plain.lip };
+};
+
 interface Pieces<Tile extends StrandTile = StrandTile> {
   readonly vertices: GPUBuffer;
   readonly indices: GPUBuffer;
   readonly tiles: readonly Tile[];
-  readonly shelf: BallShelf<Tile>;
+  readonly shelf: BallShelf<OnItsGround<Tile>>;
 }
 
 interface LaidLand {
@@ -103,7 +110,7 @@ interface LaidLand {
   readonly fine: GPUBindGroup;
   readonly sods: GPUBindGroup;
   readonly tiles: readonly RootTile[];
-  readonly shelf: BallShelf<RootTile>;
+  readonly shelf: BallShelf<OnItsGround<RootTile>>;
 }
 
 interface Dwellers {
@@ -252,7 +259,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     device.queue.writeBuffer(buffer, 0, bytes);
     return buffer;
   };
-  const shelved = <Tile extends Pick<RootTile, 'centre' | 'radius'>>(tiles: readonly Tile[]): BallShelf<Tile> => shelveBalls(tiles, ({ centre, radius }) => ({ middle: space.worldOf(centre), radius }));
+  const shelved = <Tile extends Pick<RootTile, 'centre' | 'radius'>>(tiles: readonly Tile[]): BallShelf<OnItsGround<Tile>> => shelveBalls(tiles.map(onItsGround), ({ centre, radius }) => ({ middle: space.worldOf(centre), radius }));
   const keptIn = <Tile extends StrandTile>({ vertices, triangles, tiles }: Strands & { readonly tiles: readonly Tile[] }): Pieces<Tile> => ({ vertices: filled(vertices, GPUBufferUsage.VERTEX), indices: filled(triangles, GPUBufferUsage.INDEX), tiles, shelf: shelved(tiles) });
   const ball: SodBall = { up: space.up, across: space.across, inward: space.inward, radius: ROOT_SPACE.radius };
   const lawnNow = (): SodLawn => {
@@ -369,7 +376,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
     drawSolids: (pass, view, { eye, inChord }, film) => {
       if (!shown) return 0;
       const metresTo = ({ centre, radius }: Pick<RootTile, 'centre' | 'radius'>): number => distanceBetween(centre, eye) - radius;
-      const isPainted = (tile: Pick<RootTile, 'centre' | 'radius'>): boolean => tile.centre[1] > GORGE.rim - ROOTS_SEEN.plain.under && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom && offMouth(tile.centre[0], tile.centre[2]) > tile.radius + ROOTS_SEEN.plain.lip;
+      const isPainted = (tile: OnItsGround<RootTile | StrandTile>): boolean => tile.isOnPlain && metresTo(tile) > ROOTS_SEEN.plain.paintedFrom;
       const { isWhole, isAfar } = stoneDrawnFrom(eye);
       const hides = hiddenFrom({ eye, inChord }, film);
       const isInHaze = hiddenByHazeFrom(eye);
@@ -395,7 +402,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       pass.setBindGroup(1, shown.fine);
       triangles += fineSkin.draw(pass, drawn.flatMap(({ fine }) => fine));
       pass.setPipeline(stone.now);
-      const drawPieces = <Tile extends StrandTile>({ vertices, indices, shelf }: Pieces<Tile>, isWanted: (tile: Tile) => boolean): void => {
+      const drawPieces = <Tile extends StrandTile>({ vertices, indices, shelf }: Pieces<Tile>, isWanted: (tile: OnItsGround<Tile>) => boolean): void => {
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
         for (const tile of shelf.inView(planes)) {
@@ -406,7 +413,7 @@ export function createRootsPass(device: GPUDevice, world: WorldResources, noise:
       };
       drawPieces(shown.afar, (tile) => isAfar(tile.centre) && isInSight(tile) && !isPainted(tile));
       if (dwellers) drawPieces(dwellers.built, (tile) => isWhole(tile.centre) && isInSight(tile) && isShown(tile.seen, distanceBetween(tile.centre, eye) - tile.radius));
-      if (dwellers) drawPieces(dwellers.strands, ({ centre, radius }) => !hides(centre, radius) && distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands);
+      if (dwellers) drawPieces(dwellers.strands, ({ centre, radius }) => distanceBetween(centre, eye) - radius < ROOTS_SEEN.strands && !hides(centre, radius));
       triangles += dwellers?.jungle.draw(pass, eye, planes, hides) ?? 0;
       triangles += floating.draw(pass, eye, planes);
       triangles += lightTree.draw(pass, eye, planes);

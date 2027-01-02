@@ -13,6 +13,11 @@ const LOW: Spot = [core.min[0], GREAT_CAVE.box.min[1] - WHOLE_STONE.seam, core.m
 
 const isCoarse = (centre: Spot, seam: number): boolean => centre.some((metres, axis) => metres < LOW[axis]! + seam || metres > core.max[axis]! - seam);
 
+interface Reach {
+  readonly clear: number;
+  readonly sunken: number;
+}
+
 export interface StoneDrawn {
   readonly isWhole: (centre: Spot) => boolean;
   readonly isAfar: (centre: Spot) => boolean;
@@ -20,12 +25,18 @@ export interface StoneDrawn {
 
 export function stoneDrawnFrom(eye: Spot): StoneDrawn {
   const sunken = sunkenIn(eye);
+  const reachOf = ({ clear, sunken: under }: Reach): number => clear + (under - clear) * sunken;
+  const [surelyWhole, surelyAfar] = [reachOf(WHOLE_STONE.fine), reachOf(WHOLE_STONE.coarse)];
+  const isWithin = (centre: Spot, seam: number, laps: number): boolean => {
+    const metres = distanceBetween(centre, eye) + laps;
+    return metres < surelyWhole || (metres < surelyAfar && metres < wholeUntil(centre, seam));
+  };
   const wholeUntil = (centre: Spot, seam: number): number => {
     const reach = isCoarse(centre, seam) ? WHOLE_STONE.coarse : WHOLE_STONE.fine;
-    return reach.clear + (reach.sunken - reach.clear) * sunken;
+    return reachOf(reach);
   };
   return {
-    isWhole: (centre) => distanceBetween(centre, eye) < wholeUntil(centre, WHOLE_STONE.seam),
-    isAfar: (centre) => distanceBetween(centre, eye) >= wholeUntil(centre, WHOLE_STONE.seam - ROOT_LOAD.tile) - WHOLE_STONE.laps,
+    isWhole: (centre) => isWithin(centre, WHOLE_STONE.seam, 0),
+    isAfar: (centre) => !isWithin(centre, WHOLE_STONE.seam - ROOT_LOAD.tile, WHOLE_STONE.laps),
   };
 }

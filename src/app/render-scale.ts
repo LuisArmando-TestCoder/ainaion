@@ -1,4 +1,4 @@
-/** @central How many pixels are drawn. The picture shrinks while it comes too slowly and grows again when there is room. It answers only for the card: where the processor alone would have taken nearly as long, a smaller picture is no quicker, so such a picture counts as one the card kept up with (`cardSeconds`). */
+/** @central How many pixels are drawn. The picture shrinks while it comes too slowly and grows again when there is room. It answers only for the card: while the processor is what the pictures wait for, a smaller picture is no quicker, so such a picture counts as one the card kept up with (`cardSeconds`). How much is drawn into the picture (`detailLevel`) does cost the processor, so it does not grow with the picture while the processor is busy, and catches up once it is not. */
 export const RENDER_SCALE = {
   levels: [0.5, 0.625, 0.75, 0.875, 1, 1.25, 1.5, 2],
   startLevel: 4,
@@ -10,7 +10,7 @@ export const RENDER_SCALE = {
   probeGraceSeconds: 2,
   raiseHoldsSeconds: 8,
   slowFrameCostsCalm: 0.25,
-  processorHolds: 0.8,
+  detailCatchesUpSeconds: 4,
   paceReview: { seconds: 3, sameWithin: 0.1 },
   paceTrial: { levelsDown: 2, seconds: 0.5, quickerShare: 0.85, soonestSeconds: 15, latestSeconds: 60 },
 } as const;
@@ -22,6 +22,7 @@ interface PaceTrial {
 
 export interface RenderScale {
   readonly level: number;
+  readonly detailLevel: number;
   readonly slowFrames: number;
   readonly calmSeconds: number;
   readonly probeAfter: number;
@@ -37,7 +38,7 @@ export interface RenderScale {
 }
 
 export function startingScale(): RenderScale {
-  return { level: RENDER_SCALE.startLevel, slowFrames: 0, calmSeconds: 0, probeAfter: RENDER_SCALE.firstProbeSeconds, sinceRaise: Infinity, slowSeconds: 0, slowFrom: RENDER_SCALE.slowFrameSeconds, reviewedFrames: 0, reviewedSeconds: 0, displayPace: 0, sinceTrial: Infinity, sinceRefuted: Infinity, trial: undefined };
+  return { level: RENDER_SCALE.startLevel, detailLevel: RENDER_SCALE.startLevel, slowFrames: 0, calmSeconds: 0, probeAfter: RENDER_SCALE.firstProbeSeconds, sinceRaise: Infinity, slowSeconds: 0, slowFrom: RENDER_SCALE.slowFrameSeconds, reviewedFrames: 0, reviewedSeconds: 0, displayPace: 0, sinceTrial: Infinity, sinceRefuted: Infinity, trial: undefined };
 }
 
 export function pixelRatioOf(scale: RenderScale): number {
@@ -45,11 +46,11 @@ export function pixelRatioOf(scale: RenderScale): number {
 }
 
 export function detailOf(scale: RenderScale): number {
-  return Math.min(1, scale.level / RENDER_SCALE.startLevel);
+  return Math.floor(scale.detailLevel) / RENDER_SCALE.startLevel;
 }
 
 export function strugglingScale(): RenderScale {
-  return { ...startingScale(), level: 0 };
+  return { ...startingScale(), level: 0, detailLevel: 0 };
 }
 
 export function highestLevel(devicePixelRatio: number): number {
@@ -135,13 +136,24 @@ function withDetailFitted(scale: RenderScale, frameSeconds: number, ceiling: num
   return { ...calm, ...NOTHING_COUNTED, level: calm.level + 1, sinceRaise: 0 };
 }
 
-export function nextScale(scale: RenderScale, frameSeconds: number, ceiling: number): RenderScale {
+const finestDetail = ({ level }: RenderScale): number => Math.min(level, RENDER_SCALE.startLevel);
+
+function detailAfter(before: RenderScale, now: RenderScale, frameSeconds: number, isHeldByProcessor: boolean): number {
+  if (isHeldByProcessor) return Math.min(before.detailLevel, finestDetail(now));
+  const isWhole = before.detailLevel >= finestDetail(before);
+  return isWhole ? finestDetail(now) : Math.min(finestDetail(now), before.detailLevel + frameSeconds / RENDER_SCALE.detailCatchesUpSeconds);
+}
+
+function fitted(scale: RenderScale, frameSeconds: number, ceiling: number): RenderScale {
   const counted = withFrameCounted(scale, frameSeconds, ceiling);
   if (counted.trial) return afterTrial(counted, counted.trial, ceiling);
   const reviewed = withDisplayPaceReviewed(counted);
   return reviewed.trial ? reviewed : withDetailFitted(withRaiseReviewed(reviewed, frameSeconds), frameSeconds, ceiling);
 }
 
-export function cardSeconds(frameSeconds: number, processorAloneSeconds: number): number {
-  return processorAloneSeconds >= frameSeconds * RENDER_SCALE.processorHolds ? Math.min(frameSeconds, RENDER_SCALE.slowFrameSeconds) : frameSeconds;
+const cardSeconds = (frameSeconds: number, isHeldByProcessor: boolean): number => (isHeldByProcessor ? Math.min(frameSeconds, RENDER_SCALE.slowFrameSeconds) : frameSeconds);
+
+export function nextScale(scale: RenderScale, frameSeconds: number, ceiling: number, isHeldByProcessor = false): RenderScale {
+  const next = fitted(scale, cardSeconds(frameSeconds, isHeldByProcessor), ceiling);
+  return { ...next, detailLevel: detailAfter(scale, next, frameSeconds, isHeldByProcessor) };
 }

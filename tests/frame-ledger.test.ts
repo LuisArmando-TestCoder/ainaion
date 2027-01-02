@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aloneSeconds, createFrameLedger, waitedMilliseconds } from '../src/app/frame-ledger.ts';
+import { aloneSeconds, createFrameLedger, isHeldByProcessor, paceAfter, startingPace, waitedMilliseconds, type SpentTime } from '../src/app/frame-ledger.ts';
 import { speedLines } from '../src/app/readout.ts';
-import { cardSeconds, highestLevel, nextScale, pixelRatioOf, startingScale } from '../src/app/render-scale.ts';
+import { detailOf, highestLevel, nextScale, pixelRatioOf, startingScale, type RenderScale } from '../src/app/render-scale.ts';
 
 const AT_THE_HOTEL = { simulation: 82, drawing: 9, building: 0, steps: 4 } as const;
 
@@ -30,12 +30,40 @@ test('steps that only catch up with a slow card are not held against the process
   assert.ok(Math.abs(aloneSeconds(AT_THE_HOTEL) - 0.091) < 1e-9);
 });
 
+type Picture = { readonly frameSeconds: number; readonly spent: SpentTime };
+
+function played(from: RenderScale, seconds: number, pictureAt: (index: number) => Picture, ceiling = highestLevel(1)): RenderScale {
+  let scale = from;
+  let pace = startingPace;
+  for (let index = 0, passed = 0; passed < seconds; index++) {
+    const { frameSeconds, spent } = pictureAt(index);
+    pace = paceAfter(pace, frameSeconds, spent);
+    scale = nextScale(scale, frameSeconds, ceiling, isHeldByProcessor(pace));
+    passed += frameSeconds;
+  }
+  return scale;
+}
+
 test('a slow processor does not blur the picture, and a slow card does', () => {
-  const settled = (frameSeconds: number, alone: number): number => {
-    let scale = startingScale();
-    for (let seconds = 0; seconds < 20; seconds += frameSeconds) scale = nextScale(scale, cardSeconds(frameSeconds, alone), highestLevel(1));
-    return pixelRatioOf(scale);
-  };
-  assert.equal(settled(0.0929, 0.091), 1);
-  assert.equal(settled(0.0929, 0.02), 0.5);
+  const settled = (spent: SpentTime): number => pixelRatioOf(played(startingScale(), 20, () => ({ frameSeconds: 0.0929, spent })));
+  assert.equal(settled(AT_THE_HOTEL), 1);
+  assert.equal(settled({ simulation: 20, drawing: 9, building: 0, steps: 4 }), 0.5);
+});
+
+const OVER_THE_SALT_LAKE = { step: 8.8, drawing: 5.4, building: 4.1 } as const;
+
+function overTheSaltLake(index: number): Picture {
+  const { step, drawing, building } = OVER_THE_SALT_LAKE;
+  const steps = index % 5 < 3 ? 1 : 2;
+  const spent = { simulation: steps * step, drawing, building, steps };
+  return { frameSeconds: (spent.simulation + drawing + building + 0.8) / 1000, spent };
+}
+
+test('pictures with one step and with two taking turns are still held by the processor, and the picture gets sharp again', () => {
+  const blurred: RenderScale = { ...startingScale(), level: 0, detailLevel: 0 };
+  const settled = played(blurred, 60, overTheSaltLake, highestLevel(2));
+  assert.equal(pixelRatioOf(settled), 2);
+  assert.equal(detailOf(settled), 0, 'more is drawn while the processor is busy');
+  const quick = { frameSeconds: 1 / 60, spent: { simulation: 3, drawing: 3, building: 1, steps: 1 } };
+  assert.equal(detailOf(played(settled, 30, () => quick, highestLevel(2))), 1);
 });

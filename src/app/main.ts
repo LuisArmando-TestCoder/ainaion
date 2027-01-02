@@ -41,9 +41,9 @@ import { createMenuMotion } from './menu-motion.ts';
 import { bindHourSlider, type HeldHour } from './hour-slider.ts';
 import { createLifeTape, LIFE_TAPE, type Moment } from './life-tape.ts';
 import { createTimeHand } from './time-hand.ts';
-import { aloneSeconds, createFrameLedger } from './frame-ledger.ts';
+import { createFrameLedger, isHeldByProcessor, paceAfter, startingPace } from './frame-ledger.ts';
 import { createReadout } from './readout.ts';
-import { cardSeconds, detailOf, highestLevel, nextScale, pixelRatioOf, RENDER_SCALE, startingScale, strugglingScale } from './render-scale.ts';
+import { detailOf, highestLevel, nextScale, pixelRatioOf, RENDER_SCALE, startingScale, strugglingScale } from './render-scale.ts';
 import { createInBetween, type InBetween } from './in-between.ts';
 import { type AtDoor, exposeDebugHandle } from './debug-handle.ts';
 import { BESIDE_GIANT, BESIDE_WHALE, besideGreatShip, creatureView, giantView, monsterView, whaleView, shipView } from './creature-camera.ts';
@@ -264,6 +264,7 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
   let scene: Scene = { step: stepInRoom, draw: roomScene.draw };
   let paceOfTime = (): number => 1;
   let scale = startingScale();
+  let pace = startingPace;
   const present = (): GPUTexture => {
     const ratio = pixelRatioOf(scale);
     return gpu.present(Math.max(1, Math.floor(canvas.clientWidth * ratio)), Math.max(1, Math.floor(canvas.clientHeight * ratio)));
@@ -1969,7 +1970,8 @@ async function begin({ signal, keep, comeBack, restart, losses, loseCard }: Play
     const isPageClear = motion.openness() === 0 && !laboratory.isOpen();
     chooser.show({ isChoosing: isPageClear && making.isChoosing(), offered: making.offered(), chosen: making.chosen(), help: isPageClear ? helpWithPortals() : 'none' }, frameSeconds);
     classroom.tell();
-    if (!holdsCamera()) scale = nextScale(scale, cardSeconds(frameSeconds, aloneSeconds(ledger.last())), losses.finestLevel(highestLevel(devicePixelRatio), RENDER_SCALE.startLevel));
+    pace = paceAfter(pace, frameSeconds, ledger.last());
+    if (!holdsCamera()) scale = nextScale(scale, frameSeconds, losses.finestLevel(highestLevel(devicePixelRatio), RENDER_SCALE.startLevel), isHeldByProcessor(pace));
     losses.calm(frameSeconds);
     const output = present();
     const isSpeedShown = menu.isOpen() || speedElement?.hasAttribute('data-pinned') === true;
