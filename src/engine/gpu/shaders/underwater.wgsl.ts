@@ -41,9 +41,10 @@ fn lightShafts(lens: vec3f, direction: vec3f, path: f32, up: vec3f, sun: vec3f) 
 
 fn aboveTheWater(pixel: vec2i, p: vec3f, toward: vec3f, sun: vec3f, sway: vec2f) -> vec3f {
   let hit = tracedScene(p, toward);
-  let sky = skyAt(clamp(pixel + vec2i(sway), vec2i(0), vec2i(frame.screen.xy) - vec2i(1)), SKY_FARTHEST);
-  let far = farthestLight(p, toward, sun, pixelSpread(p), sunShown(1.0, sky.pastClouds), vec2f(pixel));
-  let light = sky.light + min(far.light + far.faint, vec3f(${f(UNDERWATER.brightestSun)})) * sky.transmittance;
+  let swayed = clamp(pixel + vec2i(sway), vec2i(0), vec2i(frame.screen.xy) - vec2i(1));
+  let sky = skyAt(swayed, SKY_FARTHEST);
+  let far = farthestLight(p, toward, sun, pixelSpread(p), sunShown(1.0, sky.pastClouds));
+  let light = sky.light + min(far.light + far.faint + auroraSeen(swayed), vec3f(${f(UNDERWATER.brightestSun)})) * sky.transmittance;
   return mix(light, hit.light, hit.found);
 }
 

@@ -27,7 +27,7 @@ test('a thin veil leaves the sun as it was', () => {
 });
 
 test('every sky says how much passes its clouds, and every picture of the sky hides the sun by it', () => {
-  for (const name of ['sky', 'cloudscape sky']) assert.match(SHADERS[name]!, /mist\.transmittance, clouds\.transmittance\)\)/, name);
+  for (const name of ['sky', 'cloudscape sky']) assert.match(SHADERS[name]!, /vec4f\(passes, clouds\.transmittance\)/, name);
   for (const name of ['composite', 'cloudscape composite']) {
     const looks = SHADERS[name]!.split('\n').filter((line) => line.includes('= farthestLight('));
     assert.equal(looks.length, 2, name);

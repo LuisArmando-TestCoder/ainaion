@@ -1,5 +1,6 @@
 import { MURK, STILL_WATER_WGSL, STILL_WATERS, stillWater, THROUGH_LIGHT_WGSL, wornWaterWgsl } from '../../techniques/index.ts';
 import type { PlanetPlan } from '../../world/planet-recipe.ts';
+import { AURORA_WGSL, auroraSeenWgsl } from '../../world/aurora.ts';
 import { EMBER_DUSK_WGSL } from '../../world/ember-dusk.ts';
 import { eveningSkyOn, eveningSkyWgsl } from '../../world/evening-sky.ts';
 import { nightWgsl, SUN_LEFT_ALOFT } from '../../world/night-light.ts';
@@ -25,6 +26,7 @@ import { sunRaysWgsl } from './sun-rays.wgsl.ts';
 import { VOID_MARK_WGSL } from './void-figure.wgsl.ts';
 
 export const CLOUD_SHADE_BINDING = 14;
+export const AURORA_BINDING = 15;
 const EVENING_LEAVES_WITHIN = 120;
 
 const cloudsOver = (plan: PlanetPlan): string => (plan.recipe.clouds ? cloudscapeWgsl(plan.recipe.clouds, plan) : THIN_CLOUDS_WGSL);
@@ -32,6 +34,8 @@ const cloudsOver = (plan: PlanetPlan): string => (plan.recipe.clouds ? cloudscap
 const cloudsMarched = ({ recipe }: PlanetPlan): string => (recipe.clouds ? 'marchCloudscape(entry, toward, reach, sun, air.light, interleaved(clip.xy, frame.screen.z))' : 'marchClouds(entry, toward, reach, sun, jitter)');
 
 const eveningOver = ({ recipe: { clouds, shape } }: PlanetPlan): string => (clouds ? eveningSkyWgsl({ leavesFromMetres: clouds.top, goneByMetres: clouds.top + EVENING_LEAVES_WITHIN, ground: shape.radius }) : eveningSkyOn(shape.radius));
+
+const hasAurora = ({ recipe }: PlanetPlan): boolean => !recipe.sky;
 
 const layerOf = ({ recipe }: PlanetPlan): { readonly bottom: number; readonly top: number } => recipe.clouds ?? CLOUD_LAYER;
 
@@ -55,9 +59,11 @@ ${cloudsOver(plan)}
 ${airMarchWgsl(plan.recipe)}
 ${FOG_LOOKUP_WGSL}
 ${sunRaysWgsl({ group: 1, ...SUN_RAYS })}
+${hasAurora(plan) ? AURORA_WGSL : ''}
 struct SkyOut {
   @location(0) light: vec4f,
   @location(1) transmittance: vec4f,
+  @location(2) aurora: vec4f,
 }
 
 @fragment
@@ -85,7 +91,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
     entry = seaCeiling(lens, direction);
     toward = refract(direction, -normalize(entry), WATER_TO_AIR);
     if (dot(toward, toward) < 0.5) {
-      return SkyOut(vec4f(0.0, 0.0, 0.0, SKY_FARTHEST), vec4f(0.0, 0.0, 0.0, 1.0));
+      return SkyOut(vec4f(0.0, 0.0, 0.0, SKY_FARTHEST), vec4f(0.0, 0.0, 0.0, 1.0), vec4f(0.0));
     }
     start = 0.0;
     limit = SKY_FARTHEST;
@@ -108,7 +114,10 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> SkyOut {
   let mist = fogWithin(centre / size, fogMetres);
   let rays = sunRays(entry, toward, reach, sun, jitter);
   let beyond = (air.light * clouds.transmittance + clouds.light + rays.light * mix(1.0, clouds.transmittance, 0.5)) * exp(-rays.shade);
-  return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(air.transmittance * clouds.transmittance * mist.transmittance, clouds.transmittance));
+  let passes = air.transmittance * clouds.transmittance * mist.transmittance;
+  var aurora = vec4f(0.0);
+${hasAurora(plan) ? '  if (depth <= 0.0) {\n    aurora = vec4f(auroraPast(entry, toward, passes, jitter), 1.0);\n  }' : ''}
+  return SkyOut(vec4f(beyond * mist.transmittance + mist.light, limit), vec4f(passes, clouds.transmittance), aurora);
 }
 `;
 }
@@ -132,6 +141,7 @@ ${heavensWgsl(plan)}
 ${SUN_PAST_CLOUDS_WGSL}
 ${saltCoverWgsl(plan)}
 ${SKY_AT_WGSL}
+${auroraSeenWgsl(AURORA_BINDING)}
 ${ringsWgsl()}
 fn openness(pixel: vec2i, limit: f32) -> f32 {
   let extent = vec2i(textureDimensions(occlusion)) - vec2i(1);
@@ -405,11 +415,14 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   } else {
     let planetHit = raySphere(origin + direction * entryMetres(origin, direction), direction, PLANET_RADIUS);
     let blocked = planetHit.x > 0.0 && planetHit.x < 1e8;
-    if (!blocked && !inWater && frame.rush.w <= 0.0) {
-      let shownSun = sunShown(1.0 - textureLoad(spaceLayer, pixel, 0).a, skyAt(pixel, limit).pastClouds);
-      let far = farthestLight(origin, direction, sun, pixelSpread(origin), shownSun, clip.xy);
-      color = far.light + nightHeaven(direction);
-      faint = far.faint;
+    if (!blocked && !inWater) {
+      color = auroraSeen(pixel);
+      if (frame.rush.w <= 0.0) {
+        let shownSun = sunShown(1.0 - textureLoad(spaceLayer, pixel, 0).a, skyAt(pixel, limit).pastClouds);
+        let far = farthestLight(origin, direction, sun, pixelSpread(origin), shownSun);
+        color += far.light + nightHeaven(direction);
+        faint = far.faint;
+      }
     }
   }
   if (inWater) {

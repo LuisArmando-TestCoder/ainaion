@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { AURORA, auroraStrength, auroraTones } from '../src/engine/world/aurora.ts';
 import { hueApart, toneOf, toOklab, type Colour } from '../src/engine/world/colour.ts';
 import type { BiomeShares } from '../src/engine/world/palette-blend.ts';
+import { SHADERS } from '../verify/shader-sources.ts';
 import { FLORA_BIOMES, rulingRoles, type FloraBiome } from '../src/engine/world/palettes.ts';
 
 const shared = (a: FloraBiome, b: FloraBiome, share: number): BiomeShares => Object.fromEntries(FLORA_BIOMES.map((each) => [each, (each === a ? 1 - share : 0) + (each === b ? share : 0)])) as BiomeShares;
@@ -37,4 +38,10 @@ test('the aurora is absent by day and whole in the deep of night', () => {
   assert.equal(auroraStrength(AURORA.showsBelowSun), 0);
   assert.equal(auroraStrength(-0.8), 1);
   assert.ok(auroraStrength(-0.15) > 0 && auroraStrength(-0.15) < 1);
+});
+
+test('the aurora is marched only in the small picture of the sky, and every full picture reads it there', () => {
+  const marching = Object.keys(SHADERS).filter((name) => SHADERS[name]!.includes('fn auroraLight('));
+  assert.ok(marching.length > 0 && marching.every((name) => /(^| )sky$/.test(name)), marching.join(', '));
+  for (const name of ['composite', 'cloudscape composite']) assert.equal(SHADERS[name]!.match(/auroraSeen\((pixel|swayed)\)/g)?.length, 2, name);
 });

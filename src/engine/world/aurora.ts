@@ -46,6 +46,8 @@ export const AURORA = {
   followsBiome: 0.45,
   riseFrom: 0.02,
   riseFull: 0.14,
+  leastPasses: 0.004,
+  leastSky: 0.05,
 } as const;
 
 export const AURORA_LINES = {
@@ -188,5 +190,24 @@ fn auroraLight(origin: vec3f, direction: vec3f, greenLine: vec3f, redLine: vec3f
     light += ((AURORA_VIOLET * violet + greenLine * green) * prompt + redLine * red * sheet.wide) * path;
   }
   return light * ${f(AURORA.brightness / AURORA.pathMetres)} * smoothstep(${f(AURORA.riseFrom)}, ${f(AURORA.riseFull)}, rise);
+}
+
+fn auroraPast(origin: vec3f, direction: vec3f, passes: vec3f, jitter: f32) -> vec3f {
+  if (frame.auroraLow.a <= 0.0 || max(passes.r, max(passes.g, passes.b)) < ${f(AURORA.leastPasses)}) {
+    return vec3f(0.0);
+  }
+  return auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.auroraStorm, frame.camera.w, jitter) * frame.auroraLow.a;
+}
+`;
+
+export const auroraSeenWgsl = (binding: number): string => `
+@group(0) @binding(${binding}) var auroraVeil: texture_2d<f32>;
+
+fn auroraSeen(pixel: vec2i) -> vec3f {
+  if (frame.auroraLow.a <= 0.0) {
+    return vec3f(0.0);
+  }
+  let veil = textureSampleLevel(auroraVeil, lutSampler, (vec2f(pixel) + vec2f(0.5)) / frame.screen.xy, 0.0);
+  return veil.rgb / max(veil.a, ${f(AURORA.leastSky)});
 }
 `;

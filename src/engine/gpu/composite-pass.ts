@@ -7,7 +7,7 @@ import { confine, SCENE_FORMAT, type SceneTargets } from './scene-targets.ts';
 import type { ScreenRegion } from '../world/portal.ts';
 import type { SunRays } from './sun-rays-pass.ts';
 import { type Late, renderPipeline, shaderOf } from './late-pipeline.ts';
-import { CLOUD_SHADE_BINDING, compositeWgsl, skyWgsl } from './shaders/composite.wgsl.ts';
+import { AURORA_BINDING, CLOUD_SHADE_BINDING, compositeWgsl, skyWgsl } from './shaders/composite.wgsl.ts';
 import type { GiantWeather } from './giant-weather.ts';
 import { GIANT_BINDINGS } from './shaders/heavens.wgsl.ts';
 import { SKY_DOWNSCALE } from './shaders/sea-surface.wgsl.ts';
@@ -31,6 +31,7 @@ export interface MirrorPicture {
 interface SkyTargets {
   readonly light: GPUTexture;
   readonly transmittance: GPUTexture;
+  readonly aurora: GPUTexture;
 }
 
 interface Bound {
@@ -64,13 +65,13 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
   ];
   const texture = (binding: number, viewDimension: GPUTextureViewDimension = '2d'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType: 'float', viewDimension } });
   const skyLayout = device.createBindGroupLayout({ label: 'sky', entries: [...sharedLayout, texture(5, '3d'), texture(6, '3d'), { binding: 7, visibility, sampler: { type: 'filtering' } }, texture(8, '3d'), ...(shell ? [texture(9, '3d'), { binding: 10, visibility, sampler: { type: 'filtering' as const } }] : [])] });
-  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11), texture(CLOUD_SHADE_BINDING), ...(giant ? [texture(GIANT_BINDINGS.picture), { binding: GIANT_BINDINGS.sampler, visibility, sampler: { type: 'filtering' } } as const] : [])] });
+  const compositeLayout = device.createBindGroupLayout({ label: 'composite', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), texture(10), texture(11), texture(CLOUD_SHADE_BINDING), texture(AURORA_BINDING), ...(giant ? [texture(GIANT_BINDINGS.picture), { binding: GIANT_BINDINGS.sampler, visibility, sampler: { type: 'filtering' } } as const] : [])] });
   const filmLayout = device.createBindGroupLayout({ label: 'salt film', entries: [...sharedLayout, texture(5), texture(6), texture(7), { binding: 8, visibility, buffer: { type: 'uniform' } }, texture(9), { binding: 10, visibility, texture: { sampleType: 'depth' } }] });
   const fullscreen = (label: string, code: string, layouts: GPUBindGroupLayout[], targets: GPUColorTargetState[]): Late<GPURenderPipeline> => {
     const module = shaderOf(device, { label, code });
     return renderPipeline(device, { label, layout: device.createPipelineLayout({ bindGroupLayouts: layouts }), vertex: { module, entryPoint: 'vertexMain' }, fragment: { module, entryPoint: 'fragmentMain', targets }, primitive: { topology: 'triangle-list' } });
   };
-  const skyPipeline = fullscreen('sky', skyWgsl(plan), [skyLayout, rays.layout], [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
+  const skyPipeline = fullscreen('sky', skyWgsl(plan), [skyLayout, rays.layout], [{ format: SCENE_FORMAT }, { format: SCENE_FORMAT }, { format: SCENE_FORMAT }]);
   const compositePipeline = fullscreen('composite', compositeWgsl(plan), [compositeLayout], [{ format: SCENE_FORMAT }]);
   const filmPipeline = fullscreen('salt film', saltFilmWgsl(plan), [filmLayout], [{ format: SCENE_FORMAT, blend: LAID_OVER }]);
   const cloudSampler = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat', magFilter: 'linear', minFilter: 'linear' });
@@ -96,7 +97,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
     if (kept) return kept;
     const target = (label: string): GPUTexture =>
       device.createTexture({ label, size: [skySize(scene.color.width), skySize(scene.color.height)], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    const sky = { light: target('sky light'), transmittance: target('sky transmittance') };
+    const sky = { light: target('sky light'), transmittance: target('sky transmittance'), aurora: target('aurora veil') };
     const glow = device.createTexture({ label: 'glow', size: [glowSize(scene.color.width), glowSize(scene.color.height)], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     const space = device.createTexture({ label: 'space layer', size: [scene.color.width, scene.color.height], format: SCENE_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     const bound: Bound = {
@@ -110,7 +111,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
       }),
       compositeGroup: device.createBindGroup({
         layout: compositeLayout,
-        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }, { binding: 10, resource: occlusion.pooledFor(scene).createView() }, { binding: 11, resource: space.createView() }, { binding: CLOUD_SHADE_BINDING, resource: cloudShade }, ...(giant ? [{ binding: GIANT_BINDINGS.picture, resource: giant.view }, { binding: GIANT_BINDINGS.sampler, resource: giant.sampler }] : [])],
+        entries: [...shared(scene), { binding: 5, resource: scene.color.createView() }, { binding: 6, resource: sky.light.createView() }, { binding: 7, resource: sky.transmittance.createView() }, { binding: 8, resource: { buffer: ripples } }, { binding: 9, resource: glow.createView() }, { binding: 10, resource: occlusion.pooledFor(scene).createView() }, { binding: 11, resource: space.createView() }, { binding: CLOUD_SHADE_BINDING, resource: cloudShade }, { binding: AURORA_BINDING, resource: sky.aurora.createView() }, ...(giant ? [{ binding: GIANT_BINDINGS.picture, resource: giant.view }, { binding: GIANT_BINDINGS.sampler, resource: giant.sampler }] : [])],
       }),
       filmGroupWith: ({ picture, depth }) => device.createBindGroup({
         layout: filmLayout,
@@ -133,7 +134,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
   return {
     drawSky: (encoder, scene, region) => {
       const { sky, skyGroup } = bind(scene);
-      fill(encoder, [sky.light, sky.transmittance], skyPipeline, [skyGroup, rays.group], region);
+      fill(encoder, [sky.light, sky.transmittance, sky.aurora], skyPipeline, [skyGroup, rays.group], region);
     },
     glowFor: (scene) => bind(scene).glow,
     spaceFor: (scene) => bind(scene).space,
@@ -152,6 +153,7 @@ export function createCompositePass(device: GPUDevice, occlusion: OcclusionPass,
       if (!bound) return;
       bound.sky.light.destroy();
       bound.sky.transmittance.destroy();
+      bound.sky.aurora.destroy();
       bound.glow.destroy();
       bound.space.destroy();
       bounds.delete(scene);

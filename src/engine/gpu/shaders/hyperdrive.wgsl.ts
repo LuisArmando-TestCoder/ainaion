@@ -78,7 +78,7 @@ fn fragmentMain(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let start = interleaved(clip.xy, frame.screen.z % 64.0);
   var light = vec3f(0.0);
   for (var tap = 0; tap < ${HYPERDRIVE_LOOK.skyTaps}; tap++) {
-    light += farthestLight(origin, drawnOut(rest, toward, smear * (f32(tap) + start) / ${f(HYPERDRIVE_LOOK.skyTaps)}), frame.sun.xyz, pixel, 1.0, clip.xy).light;
+    light += farthestLight(origin, drawnOut(rest, toward, smear * (f32(tap) + start) / ${f(HYPERDRIVE_LOOK.skyTaps)}), frame.sun.xyz, pixel, 1.0).light;
   }
   light /= ${f(HYPERDRIVE_LOOK.skyTaps)};
   let shown = frame.rushDrawn.y;

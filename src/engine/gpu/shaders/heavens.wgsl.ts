@@ -1,5 +1,4 @@
 /** @central Everything beyond the air, seen along one direction: stars, the moon, Saturn and its rings, the black hole, the sun's disc and the aurora. The composite looks along the plain way, the hyperdrive along ways bent by its speed, so both show one sky. That is the sky of the first planet; a planet whose recipe has a `sky` circles a giant and sees that one instead, painted by giant-sky.wgsl.ts, and `airBeforeHeavensWgsl` lets its giant show through the blue of day. `pixel` is how wide one pixel is there, in radians. */
-import { AURORA_WGSL } from '../../world/aurora.ts';
 import { BLACK_HOLE_WGSL } from '../../world/black-hole.ts';
 import { EVENING_SKY } from '../../world/evening-sky.ts';
 import { RUBBLE_WGSL } from '../../world/meteorites.ts';
@@ -118,7 +117,6 @@ struct Heavens {
 
 export const HEAVENS_WGSL = `
 const STAR_GAIN = 1.0;
-${AURORA_WGSL}
 ${SATURN_WGSL}
 ${RUBBLE_WGSL}
 ${SATURN_SKY_WGSL}
@@ -162,16 +160,11 @@ ${LOOKING_OUT_WGSL}fn heavensAt(origin: vec3f, direction: vec3f, sun: vec3f, sec
   return Heavens(beyond * rings.passes + rings.light, faint * rings.passes);
 }
 
-fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, shownSun: f32, clip: vec2f) -> Heavens {
+fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, shownSun: f32) -> Heavens {
   var far = heavensAt(origin, direction, sun, frame.camera.w, pixel, shownSun);
   let moon = moonColor(origin, direction, sun);
   if (moon.w > 0.0) {
     far = Heavens(moon.rgb, vec3f(0.0));
-  }
-  if (frame.auroraLow.a > 0.0) {
-    let cell = vec2i(clip) & vec2i(1);
-    let jitter = f32(cell.x * 2 + (cell.x ^ cell.y)) * 0.25 + 0.125;
-    far.light += auroraLight(origin, direction, frame.auroraLow.rgb, frame.auroraHigh.rgb, frame.auroraStorm, frame.camera.w, jitter) * frame.auroraLow.a;
   }
   return far;
 }
@@ -200,7 +193,7 @@ fn airGivesWay(direction: vec3f, origin: vec3f) -> f32 {
   return 1.0 - ${f(sky.globe.showsByDay)} * globe.a * clamp(dot(globe.rgb, vec3f(0.4, 0.8, 0.2)), 0.0, 1.0) * smoothstep(0.0, 0.25, dot(direction, normalize(origin)));
 }
 
-fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, shownSun: f32, clip: vec2f) -> Heavens {
+fn farthestLight(origin: vec3f, direction: vec3f, sun: vec3f, pixel: f32, shownSun: f32) -> Heavens {
   let up = normalize(origin);
   let day = smoothstep(${f(DAYLIGHT[0])}, ${f(DAYLIGHT[1])}, dot(up, sun));
   let hole = holeToward(direction, frame.camera.w);

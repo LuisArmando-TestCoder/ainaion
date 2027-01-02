@@ -206,7 +206,7 @@ fn heavensFragment(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   let ndc = vec2f(clip.x / frame.screen.x * 2.0 - 1.0, 1.0 - clip.y / frame.screen.y * 2.0) / ${narrowed.toFixed(3)};
   let origin = frame.camera.xyz;
   let direction = normalize(unproject(ndc, 0.0001) - origin);
-  let seen = farthestLight(origin, direction, frame.sun.xyz, pixelSpread(origin), 1.0, clip.xy);
+  let seen = farthestLight(origin, direction, frame.sun.xyz, pixelSpread(origin), 1.0);
   let behind = seen.light + seen.faint;
   return vec4f(${over}, 1.0);
 }` });
