@@ -1,10 +1,11 @@
 /** @central The pass that scatters and draws one set of solids, one mesh for each kind, on the shared scattered pass. */
-import type { PlanetPlan } from '../world/planet-recipe.ts';
 import { coarseLoft } from '../mesh/coarse-loft.ts';
 import { meshRadius, SOLID_VERTEX_FLOATS, solidMeshes, solidPaints } from '../mesh/solid-mesh.ts';
 import { FLOATING_LANTERNS } from '../world/floating-lanterns.ts';
+import { benchRows, gardenBenchesOn } from '../world/garden-benches.ts';
 import { GARDEN_FURNITURE, GARDEN_OBJECT_LAYER } from '../world/garden-objects.ts';
 import { layoutOf, type GrassLayer, type GrassLayout } from '../world/grass-field.ts';
+import type { Planet } from '../world/planet.ts';
 import { LANDMARKS, SAND_SOLIDS } from '../world/sand-landmarks.ts';
 import { SNOW_WILD, SNOW_WILD_LAYER, SNOW_WILD_SOLIDS } from '../world/snow-flora.ts';
 import { SOLID_FLOATS, SOLIDS_EACH, type Motion, type SolidSet } from '../world/solid-set.ts';
@@ -21,7 +22,8 @@ export interface SolidLayer {
   readonly layer: GrassLayer;
   readonly set: SolidSet;
   readonly solids: ScatteredSolids;
-  readonly scatterWgsl: (plan: PlanetPlan, layout: GrassLayout) => string;
+  readonly scatterWgsl: (plan: Planet, layout: GrassLayout) => string;
+  readonly laidOn?: (planet: Planet) => Float32Array;
 }
 
 const LARGEST_SOLID = Math.max(1, SNOW_WILD.mostSize);
@@ -70,16 +72,16 @@ const solidLayer = (layer: GrassLayer, set: SolidSet, scatterWgsl: SolidLayer['s
 };
 
 export const SOLID_LAYERS = {
-  garden: solidLayer(GARDEN_OBJECT_LAYER, GARDEN_FURNITURE, gardenObjectScatterWgsl),
+  garden: { ...solidLayer(GARDEN_OBJECT_LAYER, GARDEN_FURNITURE, gardenObjectScatterWgsl), laidOn: (planet) => benchRows(gardenBenchesOn(planet).all) },
   snow: solidLayer(SNOW_WILD_LAYER, SNOW_WILD_SOLIDS, snowWildScatterWgsl),
   sand: solidLayer(LANDMARKS, SAND_SOLIDS, sandPillarScatterWgsl),
-} as const;
+} as const satisfies Readonly<Record<string, SolidLayer>>;
 
 export interface SolidPass extends GrassPass {
   readonly lights: readonly LampLightPass[];
 }
 
-export function createSolidPass(device: GPUDevice, world: WorldResources, plan: PlanetPlan, { layer, set, solids, scatterWgsl }: SolidLayer, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): SolidPass {
+export function createSolidPass(device: GPUDevice, world: WorldResources, plan: Planet, { layer, set, solids, scatterWgsl, laidOn }: SolidLayer, { grit, lumps }: Pick<CloudNoise, 'grit' | 'lumps'>): SolidPass {
   const layout = layoutOf(layer, plan.recipe.shape.radius);
   const scattered = createScatteredPass(device, world, {
     layout,
@@ -91,6 +93,7 @@ export function createSolidPass(device: GPUDevice, world: WorldResources, plan: 
     vertexEntry: 'solidVertex',
     fragmentEntry: 'solidFragment',
     solids,
+    ...(laidOn && { laid: laidOn(plan) }),
     grit,
     ...(hasStone(set) && { lumps }),
     casts: {},

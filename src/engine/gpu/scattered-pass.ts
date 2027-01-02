@@ -25,6 +25,7 @@ export interface ScatteredShape {
   readonly fragmentEntry: string;
   readonly addsLight?: boolean;
   readonly solids?: ScatteredSolids;
+  readonly laid?: Float32Array;
   readonly casts?: Casts;
   readonly boundMetres: number;
   readonly goneFrom?: number;
@@ -185,11 +186,13 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
   const drawnWith = place?.air ?? shape.motions;
   const withPlace = (layouts: readonly GPUBindGroupLayout[], shown: Shown | undefined): GPUPipelineLayout => device.createPipelineLayout({ bindGroupLayouts: [...layouts, ...(shown ? [shown.layout] : [])] });
 
+  const laid = shape.laid && filled(device, `laid ${layer.name}`, shape.laid, GPUBufferUsage.UNIFORM);
   const scatterLayout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
       { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      ...(laid ? [{ binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' as const } }] : []),
     ],
   });
   const scatterPipeline = computePipeline(device, {
@@ -203,6 +206,7 @@ export function createScatteredPass(device: GPUDevice, world: WorldResources, sh
       { binding: 0, resource: { buffer: params } },
       { binding: 1, resource: { buffer: blades } },
       { binding: 2, resource: { buffer: drawArgs } },
+      ...(laid ? [{ binding: 3, resource: { buffer: laid } }] : []),
     ],
   });
 

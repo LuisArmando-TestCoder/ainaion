@@ -5,13 +5,15 @@ import { JOINTS } from '../src/engine/body/anatomy.ts';
 import { worstExcess } from '../src/engine/body/joint-limits.ts';
 import { add, distanceBetween, normalize, scale } from '../src/engine/math/vec3.ts';
 import { createSeating, createSimulation, type Ground } from '../src/engine/physics/index.ts';
-import { buildPlanet, createGardenBenches, gardenAt, gardenSites, PLANET, type RestingPlace, surfaceRadius } from '../src/engine/world/index.ts';
+import { gardenObjectScatterWgsl } from '../src/engine/gpu/shaders/garden-object.wgsl.ts';
+import { layoutOf } from '../src/engine/world/grass-field.ts';
+import { benchRows, buildPlanet, gardenBenchesOn, gardenAt, GARDEN_OBJECT_LAYER, gardenSites, PLANET, type RestingPlace, surfaceRadius } from '../src/engine/world/index.ts';
 import { airshipIn } from '../src/engine/world/airship/index.ts';
 
 const STEP = 1 / 60;
 const STILL = { forward: 0, turn: 0 };
 const planet = buildPlanet(7);
-const benches = createGardenBenches((direction) => surfaceRadius(planet, direction), planet.seed, planet.recipe.shape.radius + planet.recipe.terrain.seaLevel);
+const benches = gardenBenchesOn(planet);
 const gardens = gardenSites(planet.seed).slice(0, 12).map(({ centre }) => ({ stand: benches.near(centre), rests: benches.rests(centre) }));
 const lawn: Ground = { under: (way) => ({ radius: Math.max(surfaceRadius(planet, way), benches.topAt(way)) }) };
 
@@ -60,4 +62,18 @@ test('the throne of the airship is walked to, sat on and left', () => {
   const built = moorings.groundOf(7);
   const level = Math.hypot(...throne!.at);
   satAndLeft(throne!, { under: (way) => ({ radius: built.topUnder(way, level, 0.55) }), wood: { isPost: () => false, holds: built.holds } });
+});
+
+test('the picture and the feet read one list of benches, and nothing else sets one', () => {
+  const { all, near } = gardenBenchesOn(planet);
+  assert.equal(gardenSites(planet.seed).reduce((sum, { centre }) => sum + near(centre).length, 0), all.length);
+  const rows = benchRows(all);
+  assert.ok(rows.byteLength <= 65_536, 'a card takes no longer list in one uniform');
+  all.forEach(({ cell, foot, turn }, nth) => {
+    assert.deepEqual([...rows.subarray(nth * 8, nth * 8 + 7)], [...cell, turn, ...foot].map(Math.fround));
+    const before = all[nth - 1]?.cell;
+    assert.ok(!before || before[0] < cell[0] || (before[0] === cell[0] && (before[1] < cell[1] || (before[1] === cell[1] && before[2] < cell[2]))), 'the list is out of order, so the card cannot find its way in it');
+  });
+  const uses = gardenObjectScatterWgsl(planet, layoutOf(GARDEN_OBJECT_LAYER, PLANET.radius)).split('\n').filter((line) => /\bBENCH\b/.test(line));
+  assert.deepEqual(uses.map((line) => /emit\(BENCH, bench\.foot\.xyz/.test(line)), [false, true]);
 });

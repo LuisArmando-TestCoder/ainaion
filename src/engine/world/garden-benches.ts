@@ -1,37 +1,46 @@
-/** @central Where the benches of the gardens stand, for whoever sits on one or walks into one. The card scatters them by itself; this asks the same lattice with the same chances, one garden at a time, and keeps the last few gardens anybody came near. A bench stands beside a path and looks at it. */
+/** @central Where the benches of the gardens stand, laid once for a planet: the card draws this list (`benchRows`), and the feet and whoever sits down ask the same one. One cell of the lattice in twenty may hold a bench. A bench stands beside a path and looks at it. */
 import { type Accepting, takesSitter } from '../mappings/levels/index.ts';
-import { keptForFew } from '../math/last-few.ts';
+import { madeOnce } from '../math/made-once.ts';
 import { add, cross, distanceBetween, dot, normalize, scale, sub, type Vec3 } from '../math/vec3.ts';
 import type { BuiltFrame } from './bridges/bridge-ground.ts';
 import { dominantFace } from './cube-sphere.ts';
 import { GARDEN_BENCH, GARDEN_OBJECT_LAYER, GARDEN_OBJECTS, metresFromPillar } from './garden-objects.ts';
-import { GARDENS, type GardenSite, gardenSiteNear, tangentBasis } from './garden-sites.ts';
+import { GARDENS, type GardenSite, gardenSiteNear, gardenSites, tangentBasis } from './garden-sites.ts';
 import { type GardenGround, gardenAt, gardenRings, sectorAt } from './garden.ts';
 import { bladeDirection, cellOf, layoutOf, projectOntoFace } from './grass-field.ts';
 import { hash3 } from './noise.ts';
+import { type Planet, seaRadiusOf, surfaceRadius } from './planet.ts';
 import { type RestingPlace, restsIn } from './resting-places.ts';
 import { PLANET } from './terrain-params.ts';
 import { TORII } from './torii.ts';
 
-export const GARDEN_BENCHES = { gardensKept: 4, around: 8 } as const;
+export const GARDEN_BENCHES = { around: 8 } as const;
+
+export interface LaidBench extends BuiltFrame {
+  readonly cell: Cell;
+  readonly turn: number;
+}
 
 export interface GardenBenches {
-  readonly near: (position: Vec3) => readonly BuiltFrame[];
+  readonly all: readonly LaidBench[];
+  readonly near: (position: Vec3) => readonly LaidBench[];
   readonly rests: (position: Vec3) => readonly RestingPlace[];
   readonly topAt: (direction: Vec3) => number;
 }
 
 interface Garden {
-  readonly benches: readonly BuiltFrame[];
+  readonly benches: readonly LaidBench[];
   readonly rests: readonly RestingPlace[];
 }
 
-type Cell = readonly [face: number, x: number, y: number];
+type Cell = readonly [x: number, y: number, face: number];
 
 const FULL_TURN = 2 * Math.PI;
 const layout = layoutOf(GARDEN_OBJECT_LAYER, PLANET.radius);
-const chanceOf = ([face, x, y]: Cell, seed: number): number => (hash3(x, y, face, seed + 100 + GARDEN_OBJECT_LAYER.salt) & 0xffff) / 65535;
-const middleOf = ([face, x, y]: Cell): Vec3 => bladeDirection(face, x, y, 0.5, 0.5, layout) as Vec3;
+const MOST = 0xffff;
+export const benchNumbers = { from: Math.ceil(GARDEN_OBJECTS.lampShare * MOST), to: Math.floor((GARDEN_OBJECTS.lampShare + GARDEN_OBJECTS.benchShare) * MOST) } as const;
+const ownNumber = ([x, y, face]: Cell, seed: number): number => hash3(x, y, face, seed + 100 + GARDEN_OBJECT_LAYER.salt) & MOST;
+const middleOf = ([x, y, face]: Cell): Vec3 => bladeDirection(face, x, y, 0.5, 0.5, layout) as Vec3;
 const onFlat = (direction: Vec3): Vec3 => scale(normalize(direction), PLANET.radius);
 
 const { top, thick, half, planks, wide } = GARDEN_BENCH;
@@ -41,20 +50,22 @@ const NO_GARDEN: Garden = { benches: [], rests: [] };
 
 function cellOn(face: number, direction: Vec3): Cell | undefined {
   const place = projectOntoFace(face, direction);
-  return place && [face, cellOf(place.s, layout), cellOf(place.t, layout)];
+  return place && [cellOf(place.s, layout), cellOf(place.t, layout), face];
 }
 
-function cellsRound({ centre, east, north }: GardenSite): readonly Cell[] {
-  const rim = Array.from({ length: GARDEN_BENCHES.around }, (_, nth): Vec3 => {
-    const turn = (nth / GARDEN_BENCHES.around) * FULL_TURN;
-    return normalize(add(centre, scale(add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn))), GARDENS.radius)));
-  });
+const roundAbout = (east: Vec3, north: Vec3): readonly Vec3[] => Array.from({ length: GARDEN_BENCHES.around }, (_, nth): Vec3 => {
+  const turn = (nth / GARDEN_BENCHES.around) * FULL_TURN;
+  return add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn)));
+});
+
+function cellsRound({ centre, east, north }: GardenSite, seed: number): readonly Cell[] {
+  const rim = roundAbout(east, north).map((way) => normalize(add(centre, scale(way, GARDENS.radius))));
   const reach = Math.ceil(GARDENS.radius / GARDEN_OBJECT_LAYER.spacing) + 2;
   const span = Array.from({ length: 2 * reach + 1 }, (_, nth) => nth - reach);
   return [...new Set(rim.map(dominantFace))].flatMap((face) => {
     const middle = cellOn(face, normalize(centre));
     if (!middle) return [];
-    return span.flatMap((x) => span.map((y): Cell => [face, middle[1] + x, middle[2] + y])).filter((cell) => dominantFace(middleOf(cell)) === face);
+    return span.flatMap((x) => span.map((y): Cell => [middle[0] + x, middle[1] + y, face])).filter((cell) => mayHoldBench(cell, seed) && dominantFace(middleOf(cell)) === face);
   });
 }
 
@@ -72,42 +83,54 @@ function isKeptForGate({ centre, east, north, id }: GardenSite, cell: Cell): boo
   const gate = normalize(add(centre, scale(radial, GARDENS.radius - GARDEN_OBJECTS.gateFromRimMetres)));
   const away = scale(sub(direction, gate), PLANET.radius);
   const aside = scale(cross(gate, radial), TORII.footApart);
-  const holdsGate = cellOn(cell[0], gate)?.every((value, axis) => value === cell[axis]) ?? false;
+  const holdsGate = cellOn(cell[2], gate)?.every((value, axis) => value === cell[axis]) ?? false;
   return holdsGate || Math.min(distanceBetween(away, aside), distanceBetween(away, scale(aside, -1))) < metresFromPillar('bench');
 }
 
-export function createGardenBenches(radiusAt: (direction: Vec3) => number, seed: number, seaRadius: number): GardenBenches {
-  const groundAt = (direction: Vec3): GardenGround => gardenAt(onFlat(direction), seed).ground;
-  const towards = (direction: Vec3, ground: GardenGround, metres: number): Vec3 => {
-    const [east, north] = tangentBasis(direction);
-    return Array.from({ length: GARDEN_BENCHES.around }, (_, nth): Vec3 => {
-      const turn = (nth / GARDEN_BENCHES.around) * FULL_TURN;
-      return add(scale(east, Math.cos(turn)), scale(north, Math.sin(turn)));
-    }).filter((step) => groundAt(add(direction, scale(step, metres / PLANET.radius))) === ground).reduce(add, [0, 0, 0]);
-  };
-  const isAny = (way: Vec3): boolean => dot(way, way) > GARDEN_OBJECTS.leansNowhere;
-  const benchIn = (site: GardenSite, cell: Cell): readonly BuiltFrame[] => {
-    const chance = chanceOf(cell, seed);
-    const { lampShare, benchShare, fenceFromBankMetres, besidePathMetres, aboveSea } = GARDEN_OBJECTS;
-    if (chance < lampShare || chance > lampShare + benchShare) return [];
-    const up = middleOf(cell);
-    const ground = groundAt(up);
-    if ((ground !== 'lawn' && ground !== 'bed') || isKeptForGate(site, cell) || isAny(towards(up, 'pond', fenceFromBankMetres))) return [];
-    const toPath = towards(up, 'path', besidePathMetres);
-    const radius = radiusAt(up);
-    if (!isAny(toPath) || radius < seaRadius + aboveSea) return [];
-    const ahead = normalize(toPath);
-    return [{ foot: scale(up, radius), up, ahead, aside: cross(up, ahead) }];
-  };
-  const gardenOf = keptForFew((before: GardenSite, now: GardenSite) => before.id === now.id, (site): Garden => {
-    const benches = cellsRound(site).flatMap((cell) => benchIn(site, cell));
-    return { benches, rests: benches.flatMap((bench) => restsIn(bench, SITS)) };
-  }, GARDEN_BENCHES.gardensKept);
+const isLeaning = (way: Vec3): boolean => dot(way, way) > GARDEN_OBJECTS.leansNowhere;
+const mayHoldBench = (cell: Cell, seed: number): boolean => {
+  const own = ownNumber(cell, seed);
+  return own >= benchNumbers.from && own <= benchNumbers.to;
+};
+
+function benchIn(planet: Planet, site: GardenSite, cell: Cell): readonly LaidBench[] {
+  const groundAt = (direction: Vec3): GardenGround => gardenAt(onFlat(direction), planet.seed).ground;
+  const up = middleOf(cell);
+  if (gardenSiteNear(onFlat(up), planet.seed)?.id !== site.id) return [];
+  const [east, north] = tangentBasis(up);
+  const towards = (ground: GardenGround, metres: number): Vec3 => roundAbout(east, north)
+    .filter((step) => groundAt(add(up, scale(step, metres / PLANET.radius))) === ground)
+    .reduce<Vec3>(add, [0, 0, 0]);
+  const ground = groundAt(up);
+  if ((ground !== 'lawn' && ground !== 'bed') || isKeptForGate(site, cell) || isLeaning(towards('pond', GARDEN_OBJECTS.fenceFromBankMetres))) return [];
+  const toPath = towards('path', GARDEN_OBJECTS.besidePathMetres);
+  const radius = surfaceRadius(planet, up);
+  if (!isLeaning(toPath) || radius < seaRadiusOf(planet) + GARDEN_OBJECTS.aboveSea) return [];
+  const ahead = normalize(toPath);
+  return [{ cell, turn: Math.atan2(dot(ahead, north), dot(ahead, east)), foot: scale(up, radius), up, ahead, aside: cross(up, ahead) }];
+}
+
+const inOrder = ({ cell: one }: LaidBench, { cell: other }: LaidBench): number => one[0] - other[0] || one[1] - other[1] || one[2] - other[2];
+
+export const BENCH_FLOATS = 8;
+
+export function benchRows(benches: readonly LaidBench[]): Float32Array<ArrayBuffer> {
+  const rows = benches.length ? benches.map(({ cell, turn, foot }) => [...cell, turn, ...foot, 0]) : [[-1, 0, 0, 0, 0, 0, 0, 0]];
+  return new Float32Array(rows.flat());
+}
+
+function layBenches(planet: Planet): GardenBenches {
+  const sites = planet.recipe.hasGardens ? gardenSites(planet.seed) : [];
+  const gardens = new Map(sites.map((site): readonly [number, Garden] => {
+    const benches = cellsRound(site, planet.seed).flatMap((cell) => benchIn(planet, site, cell));
+    return [site.id, { benches, rests: benches.flatMap((bench) => restsIn(bench, SITS)) }];
+  }));
   const gardenNear = (position: Vec3): Garden => {
-    const site = gardenSiteNear(onFlat(position), seed);
-    return site && distanceBetween(onFlat(position), site.centre) < GARDENS.radius + SEAT.half ? gardenOf(site) : NO_GARDEN;
+    const site = gardens.size ? gardenSiteNear(onFlat(position), planet.seed) : null;
+    return (site && distanceBetween(onFlat(position), site.centre) < GARDENS.radius + SEAT.half && gardens.get(site.id)) || NO_GARDEN;
   };
   return {
+    all: [...gardens.values()].flatMap(({ benches }) => benches).toSorted(inOrder),
     near: (position) => gardenNear(position).benches,
     rests: (position) => gardenNear(position).rests,
     topAt: (direction) => {
@@ -120,3 +143,5 @@ export function createGardenBenches(radiusAt: (direction: Vec3) => number, seed:
     },
   };
 }
+
+export const gardenBenchesOn = madeOnce(layBenches);

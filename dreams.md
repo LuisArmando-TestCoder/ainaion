@@ -807,6 +807,6 @@ Past mistakes and the solutions that worked. Read this before you start. When yo
 
 ## Seats out of doors
 
-- **Benches that only the card knew could neither be sat on nor walked into.** What the card scatters by a lattice is worked out the same way for the feet (`createGardenBenches`), with the same chances and the same look about. Check: `a garden bench is walked to, sat on and left` in `tests/usable-outdoors.test.ts`.
-- **A sum of eight ways that should cancel out was compared with nought.** On the card the rest is a tiny number, so some benches faced nowhere or became fences. Such a sum is compared with `GARDEN_OBJECTS.leansNowhere`. The card and the feet still disagree on about one bench in fifty, where a path ends within a hair of the point asked. No check yet, since that needs a card.
+- **Benches that only the card knew could neither be sat on nor walked into, and a second working-out for the feet differed on one in forty.** The card counts coarser than the processor, so the same rule asked twice gives two answers where a path ends within a hair. What is both drawn and felt is laid once (`gardenBenchesOn`) and the card reads that list (`benchRows`). Check: `the picture and the feet read one list of benches, and nothing else sets one` in `tests/usable-outdoors.test.ts`.
+- **A sum of eight ways that should cancel out was compared with nought.** On the card the rest is a tiny number, so some lamps and fences faced nowhere. Such a sum is compared with `GARDEN_OBJECTS.leansNowhere`. No check yet, since that needs a card.
 - **The throne was a metre high, and nobody's legs are.** Its seat says what it takes (`THRONE`) and the box is built from the same numbers. Check: `the throne of the airship is walked to, sat on and left`.

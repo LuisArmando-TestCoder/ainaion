@@ -1,5 +1,5 @@
-/** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern, or a bench; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. The great temple is lit by the same lamp posts: a cell that holds one of its places gets a post there, at the height of the platform it stands on. The drowned street puts its posts in the lake the same way. */
-import type { PlanetPlan } from '../../world/planet-recipe.ts';
+/** @central Scatters the garden's furniture on the GPU. It reads the garden plan at each lattice cell: a lawn or bed cell touching a path may hold a lamp post, with its lantern; a bench stands where the list of `gardenBenchesOn` has one; one near a pond bank holds a length of fence, a pond cell may hold a floating lantern, and every gate in the hedge gets one torii. The great temple is lit by the same lamp posts: a cell that holds one of its places gets a post there, at the height of the platform it stands on. The drowned street puts its posts in the lake the same way. */
+import { BENCH_FLOATS, benchNumbers, benchRows, gardenBenchesOn } from '../../world/garden-benches.ts';
 import type { Vec3 } from '../../math/vec3.ts';
 import { drownedStreetWgsl, streetPostsOn } from '../../world/drowned-street.ts';
 import { GARDEN_FURNITURE, GARDEN_OBJECTS, type GardenObjectKind, metresFromPillar } from '../../world/garden-objects.ts';
@@ -7,7 +7,7 @@ import { GARDENS } from '../../world/garden-sites.ts';
 import { gardenWgsl } from '../../world/garden.wgsl.ts';
 import { dominantFace } from '../../world/cube-sphere.ts';
 import { cellOf, type GrassLayout, projectOntoFace } from '../../world/grass-field.ts';
-import { buildPlanet, type Planet } from '../../world/planet.ts';
+import type { Planet } from '../../world/planet.ts';
 import { lampsOf, templeOn } from '../../world/temple.ts';
 import { TORII } from '../../world/torii.ts';
 import { biomeWgsl } from './biome.wgsl.ts';
@@ -27,7 +27,7 @@ const LAMP_POST = ${kind('lamp post')}.0;
 const POND_LANTERN = ${kind('pond lantern')}.0;
 const FENCE = ${kind('fence')}.0;
 const GARDEN_GATE = ${kind('garden gate')}.0;
-const BENCH = ${kind('bench')}.0;
+const BENCH = ${kind('bench')}u;
 const LANTERN = ${kind('lantern')}u;
 `;
 
@@ -63,20 +63,62 @@ fn templeLampAt(site: SolidCell) -> vec4f {
 `;
 }
 
-export function gardenObjectScatterWgsl(plan: PlanetPlan, layout: GrassLayout): string {
-  const planet = buildPlanet(plan.seed);
+export function gardenObjectScatterWgsl(planet: Planet, layout: GrassLayout): string {
+  const rows = benchRows(gardenBenchesOn(planet).all).length / BENCH_FLOATS;
   return `
-${commonWgsl(plan)}
+${commonWgsl(planet)}
 ${WORLD_BINDINGS_WGSL}
-${terrainFieldWgsl(plan)}
-${biomeWgsl(plan)}
-${gardenWgsl(plan.recipe)}
+${terrainFieldWgsl(planet)}
+${biomeWgsl(planet)}
+${gardenWgsl(planet.recipe)}
 ${SCATTER_HELPERS_WGSL}
 ${solidScatterWgsl(layout, GARDEN_FURNITURE, O.aboveSea)}
 ${KINDS}
 ${templeLamps(planet, layout)}
 ${drownedStreetWgsl(streetPostsOn(planet), (direction) => cellUnder(direction, layout))}
 const AROUND: u32 = 8u;
+
+struct LaidBench {
+  cell: vec3f,
+  turn: f32,
+  foot: vec4f,
+}
+
+@group(1) @binding(3) var<uniform> benches: array<LaidBench, ${rows}>;
+const BENCHES: u32 = ${rows}u;
+
+fn isAhead(one: vec3i, other: vec3i) -> bool {
+  if (one.x != other.x) {
+    return one.x < other.x;
+  }
+  return select(one.z < other.z, one.y < other.y, one.y != other.y);
+}
+
+fn emitBench(site: SolidCell) -> bool {
+  let number = site.traits & 0xffffu;
+  if (number < ${benchNumbers.from}u || number > ${benchNumbers.to}u) {
+    return false;
+  }
+  var low = 0u;
+  var high = BENCHES;
+  while (low < high) {
+    let middle = (low + high) / 2u;
+    if (isAhead(vec3i(benches[middle].cell), site.cell)) {
+      low = middle + 1u;
+    } else {
+      high = middle;
+    }
+  }
+  if (low == BENCHES || any(vec3i(benches[low].cell) != site.cell)) {
+    return false;
+  }
+  let bench = benches[low];
+  let up = normalize(bench.foot.xyz);
+  if (distance(bench.foot.xyz, params.reference.xyz) <= REACH) {
+    emit(BENCH, bench.foot.xyz, up, unitOf(site.traits >> 16u), rulingBiome(biomeAt(bench.foot.xyz, up)), bench.turn, 1.0);
+  }
+  return true;
+}
 
 fn groundCodeAt(direction: vec3f) -> f32 {
   return gardenAt(normalize(direction) * PLANET_RADIUS).x;
@@ -141,9 +183,6 @@ fn pillarMetres(gate: Gate, direction: vec3f) -> f32 {
 }
 
 fn pillarRoom(kind: f32) -> f32 {
-  if (kind == BENCH) {
-    return ${f(metresFromPillar('bench'))};
-  }
   if (kind == FENCE) {
     return ${f(metresFromPillar('fence'))};
   }
@@ -163,10 +202,10 @@ fn furnitureAt(direction: vec3f, chance: f32) -> Placed {
     return Placed(direction, FENCE, turnOf(bank), true);
   }
   let walk = towards(direction, GARDEN_PATH, ${f(O.besidePathMetres)});
-  if (dot(walk, walk) <= ${f(O.leansNowhere)} || chance > ${f(O.lampShare + O.benchShare)}) {
+  if (dot(walk, walk) <= ${f(O.leansNowhere)} || chance >= ${f(O.lampShare)}) {
     return Placed(direction, LAMP_POST, 0.0, false);
   }
-  return Placed(direction, select(BENCH, LAMP_POST, chance < ${f(O.lampShare)}), turnOf(walk), true);
+  return Placed(direction, LAMP_POST, turnOf(walk), true);
 }
 
 @compute @workgroup_size(64)
@@ -176,6 +215,9 @@ fn scatter(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   emitStreetLamp(site);
+  if (emitBench(site)) {
+    return;
+  }
   let traits = site.traits;
   let direction = site.direction;
   let lamp = templeLampAt(site);
