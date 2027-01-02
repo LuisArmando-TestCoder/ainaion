@@ -12,12 +12,12 @@ fn biomeAt(at: vec3f) -> f32 { return nearRiver(at); }
 @fragment fn fragmentMain() -> @location(0) vec4f { return vec4f(biomeAt(frame.rows.xyz)); }
 `;
 const shown = (kind: string, ...stages: readonly string[]) => ({ kinds: new Set([kind]), stages: new Set(stages) });
-const pipeline = (rows = shown('buffer', 'fragment')): PipelineRead => ({
+const pipeline = (rows = shown('buffer', 'fragment'), corners: readonly (readonly [number, readonly string[]])[] = []): PipelineRead => ({
   at: 'river-pass.ts:1',
   isAuto: false,
   groups: [new Map([[0, shown('buffer', 'vertex', 'fragment')], [19, rows]])],
   lost: [],
-  stages: ['vertex', 'fragment'].map((stage) => ({ stage, entries: [`${stage}Main`], producers: ['riverWgsl'], lost: [] })),
+  stages: ['vertex', 'fragment'].map((stage) => ({ stage, corners: new Map(corners), entries: [`${stage}Main`], producers: ['riverWgsl'], lost: [] })),
 });
 const vertexThat = (reads: string): string => `${SHADER}@vertex fn vertexMain() -> @builtin(position) vec4f { return ${reads}; }`;
 const faultsOf = (read: PipelineRead, ...planets: readonly string[]): readonly string[] => judged([read], new Map([['riverWgsl', [new Set(planets)]]])).faults;
@@ -36,6 +36,16 @@ test('one planet with the fault is enough', () => {
 test('a binding of another kind, or one the layout lacks, is refused', () => {
   assert.match(faultsOf(pipeline(shown('texture', 'vertex', 'fragment')), CLEAN).join(), /is a buffer, and the layout holds a texture there/);
   assert.match(faultsOf({ ...pipeline(), groups: [new Map([[0, shown('buffer', 'vertex', 'fragment')]])] }, CLEAN).join(), /is in no layout/);
+});
+
+test('a corner that lacks what the shader asks of it, or holds another kind of number or a colour there, is refused', () => {
+  const settled = `${SHADER}struct Corner { @location(2) settled: vec3f }
+@vertex fn vertexMain(@location(0) at: vec3f, corner: Corner) -> @builtin(position) vec4f { return vec4f(at + corner.settled, 1.0); }`;
+  const given = (...formats: readonly string[]) => faultsOf(pipeline(undefined, [[0, ['float32x3']], ...(formats.length > 0 ? [[2, formats] as const] : [])]), settled).join();
+  assert.equal(given('float32x3'), '');
+  assert.match(given(), /asks each corner for a vec3f at @location\(2\), which its corners do not carry/);
+  assert.match(given('uint8x4'), /holds uint8x4 there/);
+  assert.match(given('float32x3', 'unorm8x4'), /holds a colour \(unorm8x4\) there/);
 });
 
 test('a pipeline that cannot be followed is never let through in silence', () => {

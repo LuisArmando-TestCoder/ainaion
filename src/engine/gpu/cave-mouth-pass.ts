@@ -10,7 +10,7 @@ import { ROCK_INSTANCE_FLOATS } from './rock-lists.ts';
 import type { ShadeCaster } from './rock-shade.ts';
 import { DEPTH_FORMAT, SCENE_FORMAT } from './scene-targets.ts';
 import { caveMouthWgsl } from './shaders/cave-mouth.wgsl.ts';
-import { ROCK_CAST_WGSL } from './shaders/rock-cast.wgsl.ts';
+import { PLACED_CAST_WGSL } from './shaders/rock-cast.wgsl.ts';
 import { TREE_SHADE } from './shaders/tree-shade.wgsl.ts';
 import type { TreeShadeMap } from './tree-shade.ts';
 import type { CloudNoise } from './cloud-noise.ts';
@@ -105,7 +105,7 @@ export function createMouthShade(device: GPUDevice, map: TreeShadeMap, shelves: 
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const module = shaderOf(device, { label, code: ROCK_CAST_WGSL });
+  const module = shaderOf(device, { label, code: PLACED_CAST_WGSL });
   const pipelines = TREE_SHADE.reaches.map((reach) => renderPipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),

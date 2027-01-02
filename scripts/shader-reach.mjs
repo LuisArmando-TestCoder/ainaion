@@ -29,6 +29,22 @@ function functionsIn(code) {
   }));
 }
 
+const opening = (code, from) => {
+  let depth = 0;
+  for (let at = from; at < code.length; at++) {
+    if (code[at] === '(') depth++;
+    else if (code[at] === ')' && --depth === 0) return code.slice(from + 1, at);
+  }
+  return code.slice(from + 1);
+};
+const cornersIn = (code) => [...code.matchAll(/@location\(\s*(\d+)\s*\)(?:\s*@interpolate\([^)]*\))?\s*\w+\s*:\s*([\w<>]+)/g)].map(([, location, type]) => ({ location: Number(location), type }));
+
+function cornersOf(code, entry) {
+  const given = opening(code, code.indexOf('(', code.search(new RegExp(`\\bfn\\s+${entry}\\s*\\(`))));
+  const structs = [...given.matchAll(/:\s*(\w+)/g)].map(([, type]) => code.match(new RegExp(`\\bstruct\\s+${type}\\s*\\{([^}]*)\\}`))?.[1] ?? '');
+  return [given, ...structs].flatMap(cornersIn);
+}
+
 export function entriesOf(text) {
   const code = bare(text);
   const [functions, bindings] = [functionsIn(code), bindingsIn(code)];
@@ -42,6 +58,6 @@ export function entriesOf(text) {
       }
     }
     const wayTo = (name) => (through.get(name) ? [...wayTo(through.get(name)), name] : [name]);
-    return { entry, stage, reaches: [...reaches.values()].map(({ by, ...binding }) => ({ ...binding, way: wayTo(by) })) };
+    return { entry, stage, corners: stage === 'vertex' ? cornersOf(code, entry) : [], reaches: [...reaches.values()].map(({ by, ...binding }) => ({ ...binding, way: wayTo(by) })) };
   });
 }

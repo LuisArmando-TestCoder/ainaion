@@ -152,7 +152,7 @@ import { chaletOutdoors } from '../src/engine/gpu/shaders/chalet-outdoors.wgsl.t
 import { chaletGlassWgsl, chaletWgsl } from '../src/engine/gpu/shaders/chalet.wgsl.ts';
 import { STONE_BAKE_WGSL, STONE_LEAN_WGSL } from '../src/engine/gpu/shaders/stone-bake.wgsl.ts';
 import { mountainWorksWgsl } from '../src/engine/gpu/shaders/mountain-works.wgsl.ts';
-import { ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
+import { PLACED_CAST_WGSL, ROCK_CAST_WGSL } from '../src/engine/gpu/shaders/rock-cast.wgsl.ts';
 import { TREE_CAST_WGSL } from '../src/engine/gpu/shaders/tree-cast.wgsl.ts';
 import { snowfallWgsl } from '../src/engine/gpu/shaders/snowfall.wgsl.ts';
 import { stormDebrisWgsl } from '../src/engine/gpu/shaders/storm-debris.wgsl.ts';
@@ -249,6 +249,7 @@ export const shadersOf = (plan: PlanetPlan): Readonly<Record<string, string>> =>
   'gallery views': GALLERY_VIEW_WGSL,
   'stained glass': STAINED_GLASS_WGSL,
   'rock cast': ROCK_CAST_WGSL,
+  'placed cast': PLACED_CAST_WGSL,
   snowfall: snowfallWgsl(plan),
   'storm debris': stormDebrisWgsl(plan),
   'white side': WHITE_FLOOR_WGSL,
